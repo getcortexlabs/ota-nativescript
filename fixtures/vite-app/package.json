@@ -1,0 +1,23 @@
+{
+  "name": "ota-vite-reference",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/app.ts",
+  "dependencies": {
+    "@getcortexlabs/ota-nativescript": "file:../../packages/ota-nativescript",
+    "@nativescript/core": "9.1.4",
+    "nativescript-vue": "3.1.3"
+  },
+  "devDependencies": {
+    "@nativescript/android": "9.1.3",
+    "@nativescript/ios": "9.1.1",
+    "@nativescript/types": "~9.1.1",
+    "@nativescript/vite": "8.0.24",
+    "@vitejs/plugin-vue": "6.1.1",
+    "@vitejs/plugin-vue-jsx": "^5.1.7",
+    "@vue/compiler-sfc": "^3.5.13",
+    "typescript": "~5.7.3",
+    "vue-tsc": "^3.3.14"
+  }
+}

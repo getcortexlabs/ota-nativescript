@@ -1,0 +1,35 @@
+Page {
+  background-color: #0b1117;
+  color: #e6edf3;
+}
+
+.card {
+  background-color: #161b22;
+  border-radius: 12;
+  padding: 14;
+  margin-bottom: 12;
+}
+
+.title {
+  font-size: 20;
+  font-weight: bold;
+  color: #2ecc71;
+}
+
+.subtitle {
+  font-size: 13;
+  color: #8b949e;
+}
+
+.line {
+  font-size: 13;
+  color: #e6edf3;
+  margin-top: 4;
+}
+
+.btn {
+  background-color: #1f6feb;
+  color: #ffffff;
+  border-radius: 8;
+  padding: 10 14;
+}

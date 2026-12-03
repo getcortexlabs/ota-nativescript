@@ -1,0 +1,19 @@
+{
+  "appId": "com.getcortexlabs.otavite",
+  "channel": "staging",
+  "allowInsecureHttp": true,
+  "maxLaunchAttempts": 1,
+  "publicKeys": {
+    "test-ed25519-v1": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+  },
+  "platforms": {
+    "ios": {
+      "endpoint": "http://127.0.0.1:18787/check",
+      "runtimeContract": "ios-vite-v1"
+    },
+    "android": {
+      "endpoint": "http://127.0.0.1:18787/check",
+      "runtimeContract": "android-vite-v1"
+    }
+  }
+}
