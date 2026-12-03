@@ -1,6 +1,6 @@
 {
   "name": "@getcortexlabs/ota-nativescript",
-  "version": "0.1.0-alpha.0",
+  "version": "0.1.0",
   "description": "Over-the-air (OTA) update SDK for NativeScript with signed bundles, runtime compatibility checks, and offline startup rollback.",
   "license": "MIT",
   "author": "Rafael Augusto <rafael@getcortexlabs.com>",
@@ -59,7 +59,7 @@
     "LICENSE"
   ],
   "dependencies": {
-    "@getcortexlabs/ota-protocol": "0.1.0-alpha.0"
+    "@getcortexlabs/ota-protocol": "0.1.0"
   },
   "peerDependencies": {
     "@nativescript/core": "^9.1.0"

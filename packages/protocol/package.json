@@ -1,6 +1,6 @@
 {
   "name": "@getcortexlabs/ota-protocol",
-  "version": "0.1.0-alpha.0",
+  "version": "0.1.0",
   "description": "Signed manifest schema, update check contract, canonical serialization, and error codes for ota-nativescript.",
   "license": "MIT",
   "author": "Rafael Augusto <rafael@getcortexlabs.com>",

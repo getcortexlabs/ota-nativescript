@@ -1,6 +1,6 @@
 {
   "name": "@getcortexlabs/ota-cli",
-  "version": "0.1.0-alpha.0",
+  "version": "0.1.0",
   "description": "Packaging, signing, runtime fingerprinting, and local fixture server CLI for ota-nativescript.",
   "license": "MIT",
   "author": "Rafael Augusto <rafael@getcortexlabs.com>",
@@ -20,6 +20,7 @@
     "ed25519",
     "fingerprint",
     "webpack",
+    "vite",
     "cortex-labs"
   ],
   "publishConfig": {
@@ -46,7 +47,7 @@
     "LICENSE"
   ],
   "dependencies": {
-    "@getcortexlabs/ota-protocol": "0.1.0-alpha.0"
+    "@getcortexlabs/ota-protocol": "0.1.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

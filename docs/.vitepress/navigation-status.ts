@@ -8,7 +8,7 @@ export interface NavMarker {
   availability: 'published' | 'source';
 }
 
-export const DOCS_VERSION = '0.1.0-alpha.0';
+export const DOCS_VERSION = '0.1.0';
 
 /**
  * Curated capability markers for sidebar entries and page mastheads.
