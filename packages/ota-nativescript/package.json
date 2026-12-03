@@ -10,13 +10,22 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
-    }
+    },
+    "./hooks/after-prepare": "./hooks/after-prepare/ota-nativescript.mjs"
   },
   "nativescript": {
     "platforms": {
       "ios": "9.0.0",
       "android": "9.0.0"
-    }
+    },
+    "hooks": [
+      {
+        "name": "ota-nativescript-config",
+        "type": "after-prepare",
+        "script": "hooks/after-prepare/ota-nativescript.mjs",
+        "inject": true
+      }
+    ]
   },
   "files": [
     "dist",
@@ -36,6 +45,8 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "postinstall": "node hooks/postinstall.mjs",
+    "preuninstall": "node hooks/preuninstall.mjs"
   }
 }
