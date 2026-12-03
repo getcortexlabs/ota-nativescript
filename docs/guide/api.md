@@ -30,6 +30,7 @@ interface NativeBootInfo {
   pendingConfirmation: boolean;
   launchAttempts: number;
   lastRecovery: RecoveryInfo | null;
+  v8SnapshotDetected?: boolean; // Android diagnostic
 }
 ```
 
@@ -49,7 +50,9 @@ Returns:
 
 ### `updates.downloadAndStage(directive, options?): Promise<StageResult>`
 
-Downloads the signed manifest, verifies its Ed25519 signature and compatibility, streams all files into isolated `staging/<releaseId>`, verifies exact sizes and SHA-256 digests, rejects symlinks and extra files, moves atomically into `releases/<releaseId>`, updates `state.json`, and garbage-collects obsolete release directories.
+Downloads the signed manifest, verifies its Ed25519 signature and compatibility, reuses verified local files matching exact `sha256` + `size` (APFS CoW on iOS; byte copy on Android), streams remaining files into isolated `staging/<tmp-id>/app`, verifies exact sizes and SHA-256 digests across the complete directory, rejects symlinks and extra files, moves atomically into `releases/<releaseId>`, updates `state.json`, and garbage-collects obsolete release directories.
+
+Returns `{ status: 'staged', releaseId, bytesDownloaded, bytesReused, fileCount, reusedFileCount, durationMs }` or `{ status: 'rollback_staged' }`.
 
 ### `updates.checkAndStage(options?: DownloadAndStageOptions): Promise<CheckAndStageResult>`
 
@@ -59,12 +62,16 @@ Convenience pipeline combining `check()` + `downloadAndStage()` with single-flig
 interface DownloadAndStageOptions {
   signal?: AbortSignal;
   timeoutMs?: number; // default 30_000 ms
-  maxBundleBytes?: number; // default 50 MiB
+  maxBundleBytes?: number; // default 100 MiB
   onProgress?: (progress: {
-    completedFiles: number;
+    filesCompleted: number;
     totalFiles: number;
-    bytesDownloaded: number;
+    bytesReceived: number;
     totalBytes: number;
+    currentFile: string;
+    reused?: boolean;
+    bytesDownloaded?: number;
+    bytesReused?: number;
   }) => void;
 }
 ```

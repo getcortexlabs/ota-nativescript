@@ -21,7 +21,7 @@ ota-ns fingerprint --platform android --project . \
 
 ## `ota-ns pack`
 
-Empacota um bundle Webpack 5 preparado (`ns prepare --release --env.production`), valida entrada (`main` / `.mjs` / `.js`), bloqueia symlinks e binários nativos (`.dex`, `.jar`, `.aar`, `.so`, `.framework`, `AndroidManifest.xml`, `Info.plist`, `metadata-*.bin`, `treeNodeStream.dat`), checa drift contra `--baseline` e assina `manifest.json` com Ed25519.
+Empacota um bundle Webpack 5 ou `@nativescript/vite` preparado (`platforms/.../app` ou fallback `.ns-vite-build/<platform>`), valida entrada (`main` / `.mjs` / `.js` / `.cjs`), bloqueia snapshots V8 legados no Android (`libsnapshot.so`, `TNSSnapshot.blob`, `useV8Snapshot: true`, exceto com `--allow-snapshot`), bloqueia symlinks e binários nativos (`.dex`, `.jar`, `.aar`, `.so`, `.blob`, `.framework`, `AndroidManifest.xml`, `Info.plist`, `metadata-*.bin`, `treeNodeStream.dat`), checa drift contra `--baseline` e assina `manifest.json` com Ed25519.
 
 ```sh
 ota-ns pack --platform ios --project . --baseline ./ota.baseline.ios.json \

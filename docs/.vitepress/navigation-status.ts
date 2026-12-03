@@ -23,14 +23,14 @@ export const navMarkers: Record<string, NavMarker> = {
   protocol: { status: 'new', edition: DOCS_VERSION, availability: 'source' },
   security: { status: 'updated', edition: DOCS_VERSION, availability: 'source' },
   rollback: { status: 'verified', edition: DOCS_VERSION, availability: 'source' },
-  fingerprinting: { status: 'new', edition: DOCS_VERSION, availability: 'source' },
-  cli: { status: 'new', edition: DOCS_VERSION, availability: 'source' },
+  fingerprinting: { status: 'updated', edition: DOCS_VERSION, availability: 'source' },
+  cli: { status: 'updated', edition: DOCS_VERSION, availability: 'source' },
   'fixture-server': { status: 'new', edition: DOCS_VERSION, availability: 'source' },
   'store-policy': { status: 'new', edition: DOCS_VERSION, availability: 'source' },
-  'support-matrix': { status: 'updated', edition: DOCS_VERSION, availability: 'source' },
+  'support-matrix': { status: 'verified', edition: DOCS_VERSION, availability: 'source' },
   validation: { status: 'verified', edition: DOCS_VERSION, availability: 'source' },
   api: { status: 'updated', edition: DOCS_VERSION, availability: 'source' },
-  roadmap: { status: 'beta', availability: 'source' },
+  roadmap: { status: 'updated', availability: 'source' },
 };
 
 const statusCopy = {

@@ -21,9 +21,19 @@ Both NativeScript's module loader and `@nativescript/core`'s `knownFolders.curre
 
 Because `Config.BaseDir` on iOS and the atomic `files/app` symlink on Android point both V8 and `knownFolders.currentApp()` at the exact same release directory, entry modules (`.mjs`/`.js`), lazy Webpack chunks, web workers, fonts and images always load atomically from one consistent release snapshot.
 
-## Entry resolution for NativeScript 9.1 Webpack 5
+## Entry resolution for NativeScript 9.1 Webpack 5 and Vite 8
 
-NativeScript 9.1 Webpack 5 emits `.mjs` files (`bundle.mjs`, `runtime.mjs`, `vendor.mjs`) while writing extensionless `"main": "bundle"` in the prepared `app/package.json`. Both native bootstrappers and `ota-ns pack` validate entry existence across `main`, `${main}.mjs` and `${main}.js`.
+NativeScript 9.1 Webpack 5 and `@nativescript/vite` 8.x (Rolldown) emit native ES module graphs (`bundle.mjs`, `vendor.mjs`, dynamic chunks, `activity.android.mjs` and `assets/*.worker-*.js`) while writing extensionless `"main": "bundle"` (or `./bundle.mjs`) in `app/package.json`. Both native bootstrappers and `ota-ns pack` strip leading `./` and resolve `main`, `${main}.mjs` and `${main}.js`.
+
+Because `Config.BaseDir` on iOS and the `files/app` symlink on Android align V8's module root with `knownFolders.currentApp()`, dynamic `import(...)` chunks, `require(esm)`, `ns:` runtime built-ins (`ns:util`), web workers, and Android V8 `codeCache` `.cache` files all stay isolated per release.
+
+## Content-addressed local reuse (#17)
+
+During staging, `StagingManager` indexes regular, non-symlink files from already-verified local directories (active release, confirmed release, staged release, and embedded app bundle). Before downloading a file over HTTP, it checks candidates matching exact byte `size` and verified `sha256` (path match first, then size match for renamed Rollup chunks):
+
+- **iOS:** copies verified local files with `NSFileManager copyItemAtPath:toPath:` (APFS copy-on-write cloning — zero extra flash blocks and full isolation from deleting older releases).
+- **Android:** copies bytes directly into the private `staging/<tmp-id>/app` directory (no hard links or symlinks), keeping garbage collection of older releases completely independent.
+- If a local candidate fails SHA-256 verification or copy fails, staging transparently falls back to HTTP download, and `verifyStagedBundleDirectory` still audits 100% of the assembled staging folder before atomic promotion.
 
 ## Storage layout on disk
 

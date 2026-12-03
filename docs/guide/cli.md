@@ -40,7 +40,7 @@ ota-ns fingerprint --platform ios --project . \
 
 ## `ota-ns pack`
 
-Packages a prepared NativeScript Webpack 5 release bundle into `<out>/files/` and writes an Ed25519-signed `<out>/manifest.json`.
+Packages a prepared NativeScript Webpack 5 or `@nativescript/vite` release bundle (auto-discovering `platforms/<platform>/.../app` or `.ns-vite-build/<platform>`) into `<out>/files/` and writes an Ed25519-signed `<out>/manifest.json`.
 
 ```sh
 ota-ns pack \
@@ -56,22 +56,24 @@ ota-ns pack \
 Safety checks enforced automatically:
 
 - Diffs current project against `--baseline` and refuses on native drift unless `--allow-drift` is explicitly set.
+- Detects legacy Android V8 heap snapshot artifacts or configuration (`libsnapshot.so`, `libTNSSnapshot.so`, `snapshot-build/`, `TNSSnapshot.blob`, `android.useV8Snapshot: true`) and refuses packing unless `--allow-snapshot` is explicitly set.
 - Rejects symbolic links anywhere inside the bundle directory.
-- Rejects compiled native binary artifacts (`.dex`, `.jar`, `.aar`, `.so`, `.dylib`, `.apk`, `.aab`, `.ipa`, `.framework`, `.xcframework`, `AndroidManifest.xml`, `Info.plist`, `metadata-*.bin`, `treeNodeStream.dat`).
-- Validates `package.json` `main` resolves to an existing entry (`main`, `${main}.mjs` or `${main}.js`).
+- Rejects compiled native binary artifacts (`.dex`, `.jar`, `.aar`, `.so`, `.dylib`, `.blob`, `.apk`, `.aab`, `.ipa`, `.framework`, `.xcframework`, `AndroidManifest.xml`, `Info.plist`, `metadata-*.bin`, `treeNodeStream.dat`, `TNSSnapshot.blob`).
+- Validates `package.json` `main` (stripping leading `./`) resolves to an existing entry (`main`, `${main}.mjs`, `${main}.js`, or `${main}.cjs`).
 
-| Flag                                               | Required | Description                                                                                 |
-| -------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------- |
-| `--platform <ios\|android>`                        | Yes      | Target platform.                                                                            |
-| `--release-id <id>`                                | Yes      | Unique immutable release identifier.                                                        |
-| `--private-key <pem>`                              | Yes      | Path to Ed25519 PKCS8 private key PEM.                                                      |
-| `--key-id <id>`                                    | Yes      | Matching `keyId` configured in `ota.config.json`.                                           |
-| `--out <dir>`                                      | Yes      | Output directory (`manifest.json` + `files/`).                                              |
-| `--project <dir>`                                  | No       | NativeScript app root (auto-discovers prepared bundle + `ota.config.json` defaults).        |
-| `--bundle-dir <dir>`                               | No       | Explicit bundle directory override.                                                         |
-| `--baseline <path>`                                | No       | Baseline fingerprint for drift enforcement and default `targetBuild`/`runtimeContract`.     |
-| `--app-id`, `--target-build`, `--runtime-contract` | No       | Explicit manifest metadata overrides.                                                       |
-| `--allow-drift`                                    | No       | Override baseline drift refusal (use only when intentionally testing mismatched contracts). |
+| Flag                                               | Required | Description                                                                                                           |
+| -------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
+| `--platform <ios\|android>`                        | Yes      | Target platform.                                                                                                      |
+| `--release-id <id>`                                | Yes      | Unique immutable release identifier.                                                                                  |
+| `--private-key <pem>`                              | Yes      | Path to Ed25519 PKCS8 private key PEM.                                                                                |
+| `--key-id <id>`                                    | Yes      | Matching `keyId` configured in `ota.config.json`.                                                                     |
+| `--out <dir>`                                      | Yes      | Output directory (`manifest.json` + `files/`).                                                                        |
+| `--project <dir>`                                  | No       | NativeScript app root (auto-discovers prepared bundle or `.ns-vite-build/<platform>` + `ota.config.json` defaults).   |
+| `--bundle-dir <dir>`                               | No       | Explicit bundle directory override.                                                                                   |
+| `--baseline <path>`                                | No       | Baseline fingerprint for drift enforcement and default `targetBuild`/`runtimeContract`.                               |
+| `--app-id`, `--target-build`, `--runtime-contract` | No       | Explicit manifest metadata overrides.                                                                                 |
+| `--allow-drift`                                    | No       | Override baseline drift refusal (use only when intentionally testing mismatched contracts).                           |
+| `--allow-snapshot`                                 | No       | Override Android V8 heap snapshot refusal (only for custom runtimes that bypass snapshot loading when OTA is active). |
 
 ## `ota-ns verify`
 
