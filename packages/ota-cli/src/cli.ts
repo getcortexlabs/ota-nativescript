@@ -105,7 +105,8 @@ Usage:
                      [--baseline <path>] [--write-baseline <path>] [--write-config] [--json]
   ota-ns pack --platform <ios|android> --release-id <id> --private-key <pem> --key-id <id> --out <dir>
               [--project <dir>] [--bundle-dir <dir>] [--baseline <path>]
-              [--app-id <id>] [--target-build <build>] [--runtime-contract <rc>] [--allow-drift]
+              [--app-id <id>] [--target-build <build>] [--runtime-contract <rc>]
+              [--allow-drift] [--allow-snapshot]
   ota-ns verify --bundle <dir> (--public-key <b64-or-pem> | --config <ota.config.json>)
                 [--key-id <id>] [--baseline <path>] [--app-id <id>] [--platform <ios|android>]
                 [--target-build <build>] [--runtime-contract <rc>]
@@ -230,6 +231,7 @@ export async function runCli(
           targetBuild: getStringFlag(flags, 'target-build'),
           runtimeContract: getStringFlag(flags, 'runtime-contract'),
           allowDrift: Boolean(flags['allow-drift']),
+          allowSnapshot: Boolean(flags['allow-snapshot']),
         });
 
         if (flags.json) {

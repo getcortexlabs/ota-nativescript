@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { getBootInfo, markReady } from '../src/index.js';
+import { createNativeStorageProvider, getBootInfo, markReady } from '../src/index.js';
 
 describe('native bridge wrapper', () => {
   const g = globalThis as Record<string, unknown>;
@@ -33,6 +33,8 @@ describe('native bridge wrapper', () => {
         confirmed = true;
         return true;
       },
+      embeddedAppPath: () => '/var/containers/Bundle/App.app/app',
+      copyFileTo: (src: string, dst: string) => src.endsWith('a.png') && dst.endsWith('a.png'),
     };
 
     const info = getBootInfo();
@@ -40,6 +42,10 @@ describe('native bridge wrapper', () => {
     expect(info?.releaseId).toBe('ota-105');
     expect(markReady()).toBe(true);
     expect(confirmed).toBe(true);
+
+    const storage = createNativeStorageProvider();
+    expect(storage.getEmbeddedAppPath?.()).toBe('/var/containers/Bundle/App.app/app');
+    expect(storage.copyFile?.('/src/a.png', '/dst/a.png')).toBe(true);
   });
 
   it('reads boot info and marks ready via Android global bridge', () => {
@@ -64,6 +70,8 @@ describe('native bridge wrapper', () => {
               confirmed = true;
               return true;
             },
+            getEmbeddedAppPath: () => '/data/user/0/com.example/files/ota/embedded/app',
+            copyFile: (src: string, dst: string) => src.endsWith('b.ttf') && dst.endsWith('b.ttf'),
           },
         },
       },
@@ -73,5 +81,9 @@ describe('native bridge wrapper', () => {
     expect(info?.source).toBe('embedded');
     expect(markReady()).toBe(true);
     expect(confirmed).toBe(true);
+
+    const storage = createNativeStorageProvider();
+    expect(storage.getEmbeddedAppPath?.()).toBe('/data/user/0/com.example/files/ota/embedded/app');
+    expect(storage.copyFile?.('/src/b.ttf', '/dst/b.ttf')).toBe(true);
   });
 });

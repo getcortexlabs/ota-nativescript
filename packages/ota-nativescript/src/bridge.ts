@@ -18,6 +18,7 @@ export interface NativeBootInfo {
   pendingConfirmation: boolean;
   launchAttempts: number;
   lastRecovery: RecoveryInfo | null;
+  v8SnapshotDetected?: boolean;
 }
 
 export interface InspectedFileEntry {
@@ -37,9 +38,11 @@ export interface OtaCryptoProvider {
 
 export interface OtaStorageProvider {
   getOtaRootPath(): string;
+  getEmbeddedAppPath?(): string;
   readStateJson(): string;
   writeStateJsonAtomic(json: string): boolean;
   inspectDirectory(dirPath: string): InspectedFileEntry[];
+  copyFile?(srcPath: string, dstPath: string): boolean;
   moveDirectoryAtomic(srcPath: string, dstPath: string): boolean;
   removePath(path: string): boolean;
   listDirectories(dirPath: string): string[];
@@ -59,10 +62,12 @@ interface IosBootstrapperGlobal {
   getBootInfoJson(): string;
   markReady(): boolean;
   otaRootPath?(): string;
+  embeddedAppPath?(): string;
   getEmbeddedConfigJson?(): string;
   readStateJson?(): string;
   writeStateJsonAtomic?(json: string): boolean;
   inspectDirectoryJson?(dirPath: string): string;
+  copyFileTo?(srcPath: string, dstPath: string): boolean;
   moveDirectoryAtomicTo?(srcPath: string, dstPath: string): boolean;
   removePath?(path: string): boolean;
   listDirectoriesJson?(dirPath: string): string;
@@ -89,10 +94,12 @@ interface AndroidBootstrapperGlobal {
   getBootInfoJson(): string;
   markReady(): boolean;
   getOtaRootPath?(): string;
+  getEmbeddedAppPath?(): string;
   getEmbeddedConfigJson?(): string;
   readStateJson?(): string;
   writeStateJsonAtomic?(json: string): boolean;
   inspectDirectoryJson?(dirPath: string): string;
+  copyFile?(srcPath: string, dstPath: string): boolean;
   moveDirectoryAtomic?(srcPath: string, dstPath: string): boolean;
   removePath?(path: string): boolean;
   listDirectoriesJson?(dirPath: string): string;
@@ -252,6 +259,13 @@ export function createNativeStorageProvider(): OtaStorageProvider {
       if (android?.getOtaRootPath) return String(android.getOtaRootPath());
       throw new OtaError(OTA_ERROR_CODES.STORAGE_ERROR, 'Native OTA storage bridge is unavailable');
     },
+    getEmbeddedAppPath() {
+      const ios = getIosBridge();
+      if (ios?.embeddedAppPath) return String(ios.embeddedAppPath());
+      const android = getAndroidBridge();
+      if (android?.getEmbeddedAppPath) return String(android.getEmbeddedAppPath());
+      return '';
+    },
     readStateJson() {
       const ios = getIosBridge();
       if (ios?.readStateJson) return String(ios.readStateJson());
@@ -273,6 +287,13 @@ export function createNativeStorageProvider(): OtaStorageProvider {
         '{"files":[]}';
       const parsed = JSON.parse(raw) as { files?: InspectedFileEntry[] };
       return parsed.files ?? [];
+    },
+    copyFile(srcPath, dstPath) {
+      const ios = getIosBridge();
+      if (ios?.copyFileTo) return Boolean(ios.copyFileTo(srcPath, dstPath));
+      const android = getAndroidBridge();
+      if (android?.copyFile) return Boolean(android.copyFile(srcPath, dstPath));
+      return false;
     },
     moveDirectoryAtomic(srcPath, dstPath) {
       const ios = getIosBridge();

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   computeRuntimeFingerprint,
+  detectAndroidV8SnapshotConfig,
   diffRuntimeFingerprints,
   formatFingerprintDiff,
   normalizeAndroidAppGradle,
@@ -322,5 +323,56 @@ describe('runtime compatibility fingerprinting (#11)', () => {
     const andReport = formatFingerprintDiff(andDrift);
     expect(andReport).toContain('[generatedMetadata]');
     expect(andReport).toContain('android.content.BroadcastReceiver');
+  });
+
+  it('captures Android V8 heap snapshot artifacts and V8 codeCache config in the runtime fingerprint (#16)', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ota-fp-snapshot-'));
+    tempDirs.push(root);
+    scaffoldMockNsProject(root);
+
+    const baseInspect = detectAndroidV8SnapshotConfig({ projectDir: root });
+    expect(baseInspect.detected).toBe(false);
+    expect(baseInspect.codeCacheEnabled).toBe(false);
+    expect(baseInspect.artifacts).toEqual([]);
+
+    const baseFp = computeRuntimeFingerprint({ projectDir: root, platform: 'android' });
+    expect(baseFp.sections.runtime.entries['android:v8Snapshot']).toBe('disabled');
+    expect(baseFp.sections.runtime.entries['android:v8CodeCache']).toBe('disabled');
+
+    // Enabling android.codeCache: true (NativeScript 9.x replacement) updates runtime fingerprint
+    // without flagging legacy V8 heap snapshots.
+    write(
+      path.join(root, 'nativescript.config.ts'),
+      `export default { id: 'com.example.demo', android: { markingMode: 'none', codeCache: true, v8Flags: '--expose_gc' } };\n`,
+    );
+    const codeCacheInspect = detectAndroidV8SnapshotConfig({ projectDir: root });
+    expect(codeCacheInspect.detected).toBe(false);
+    expect(codeCacheInspect.codeCacheEnabled).toBe(true);
+    expect(codeCacheInspect.v8Flags).toBe('--expose_gc');
+
+    const codeCacheFp = computeRuntimeFingerprint({ projectDir: root, platform: 'android' });
+    expect(codeCacheFp.sections.runtime.entries['android:v8CodeCache']).toBe('enabled');
+    expect(codeCacheFp.sections.runtime.entries['android:v8Flags']).toBe('--expose_gc');
+    expect(diffRuntimeFingerprints(baseFp, codeCacheFp).compatible).toBe(false);
+
+    // Adding a V8 heap snapshot shared library triggers snapshot detection and runtime drift.
+    write(
+      path.join(
+        root,
+        'platforms/android/app/snapshot-build/build/ndk-build/libs/arm64-v8a/libsnapshot.so',
+      ),
+      Buffer.from('ELF_SNAPSHOT'),
+    );
+    const snapInspect = detectAndroidV8SnapshotConfig({ projectDir: root });
+    expect(snapInspect.detected).toBe(true);
+    expect(snapInspect.artifacts).toContain(
+      'platforms/android/app/snapshot-build/build/ndk-build/libs/arm64-v8a/libsnapshot.so',
+    );
+
+    const snapFp = computeRuntimeFingerprint({ projectDir: root, platform: 'android' });
+    expect(snapFp.sections.runtime.entries['android:v8Snapshot']).toMatch(/^enabled:[0-9a-f]{64}$/);
+    const snapDiff = diffRuntimeFingerprints(codeCacheFp, snapFp);
+    expect(snapDiff.compatible).toBe(false);
+    expect(snapDiff.changes.some((c) => c.key === 'android:v8Snapshot')).toBe(true);
   });
 });

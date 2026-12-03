@@ -15,6 +15,7 @@ import {
 } from '@getcortexlabs/ota-protocol';
 import {
   computeRuntimeFingerprint,
+  detectAndroidV8SnapshotConfig,
   diffRuntimeFingerprints,
   formatFingerprintDiff,
   type RuntimeFingerprint,
@@ -33,6 +34,7 @@ const FORBIDDEN_BINARY_EXTENSIONS = new Set([
   '.class',
   '.o',
   '.a',
+  '.blob',
   '.xcframework',
   '.framework',
   '.storyboardc',
@@ -46,6 +48,8 @@ const FORBIDDEN_BINARY_FILENAMES = new Set([
   'treeNodeStream.dat',
   'treeStringsStream.dat',
   'treeValueStream.dat',
+  'TNSSnapshot.blob',
+  'snapshot.blob',
 ]);
 
 const SKIPPED_OS_FILES = new Set(['.DS_Store', 'Thumbs.db']);
@@ -63,6 +67,7 @@ export interface PackBundleOptions {
   targetBuild?: string;
   runtimeContract?: string;
   allowDrift?: boolean;
+  allowSnapshot?: boolean;
   now?: () => string;
 }
 
@@ -101,8 +106,10 @@ function findPreparedBundleDir(projectDir: string, platform: Platform): string {
       'app',
     );
     if (fs.existsSync(candidate)) return candidate;
+    const viteFallback = path.join(projectDir, '.ns-vite-build', 'android');
+    if (fs.existsSync(path.join(viteFallback, 'package.json'))) return viteFallback;
     throw new Error(
-      `Could not find prepared Android bundle at ${candidate}. Run "ns prepare android --release --env.production" or pass --bundle-dir.`,
+      `Could not find prepared Android bundle at ${candidate} (or ${viteFallback}). Run "ns prepare android --release" or pass --bundle-dir.`,
     );
   }
 
@@ -116,8 +123,10 @@ function findPreparedBundleDir(projectDir: string, platform: Platform): string {
       }
     }
   }
+  const viteFallback = path.join(projectDir, '.ns-vite-build', 'ios');
+  if (fs.existsSync(path.join(viteFallback, 'package.json'))) return viteFallback;
   throw new Error(
-    `Could not find prepared iOS bundle under ${iosDir}. Run "ns prepare ios --release --env.production" or pass --bundle-dir.`,
+    `Could not find prepared iOS bundle under ${iosDir} (or ${viteFallback}). Run "ns prepare ios --release" or pass --bundle-dir.`,
   );
 }
 
@@ -146,7 +155,12 @@ function resolveEntryFile(bundleDir: string, fileSet: Set<string>): string {
   }
 
   const normalizedMain = mainRaw.replace(/^\.\//, '');
-  const candidates = [normalizedMain, `${normalizedMain}.mjs`, `${normalizedMain}.js`];
+  const candidates = [
+    normalizedMain,
+    `${normalizedMain}.mjs`,
+    `${normalizedMain}.js`,
+    `${normalizedMain}.cjs`,
+  ];
   for (const candidate of candidates) {
     if (fileSet.has(candidate)) {
       return candidate;
@@ -241,6 +255,22 @@ export function packOtaBundle(options: PackBundleOptions): PackBundleResult {
 
   if (!fs.existsSync(bundleDir) || !fs.statSync(bundleDir).isDirectory()) {
     throw new Error(`Bundle directory does not exist: ${bundleDir}`);
+  }
+
+  // Refuse Android V8 heap snapshot builds unless explicitly overridden (#16).
+  if (options.platform === 'android' && !options.allowSnapshot) {
+    const snapshotInfo = detectAndroidV8SnapshotConfig({ projectDir, bundleDir });
+    if (snapshotInfo.detected) {
+      const reasons = [...snapshotInfo.artifacts, ...snapshotInfo.configSignals];
+      throw new OtaError(
+        OTA_ERROR_CODES.CONFIG_INVALID,
+        `Detected Android V8 heap snapshot artifacts or configuration (${reasons.join(', ')}). Embedded V8 snapshots bake pre-initialized JS module state into the native binary and conflict with OTA bundles (@nativescript/android 9.x replaced V8 heap snapshots with android.codeCache: true). Remove the V8 snapshot configuration/artifacts and rebuild the Android binary without --env.snapshot, or pass --allow-snapshot only if your custom runtime bypasses snapshot loading when OTA is active.`,
+        {
+          artifacts: snapshotInfo.artifacts,
+          configSignals: snapshotInfo.configSignals,
+        },
+      );
+    }
   }
 
   // Load and check baseline fingerprint if provided.

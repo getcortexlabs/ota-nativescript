@@ -7,6 +7,7 @@ import {
   stageRollbackToEmbedded,
   validateBootState,
   type BootState,
+  type ManifestFileEntry,
   type ReleaseManifest,
 } from '@getcortexlabs/ota-protocol';
 import type { OtaCryptoProvider, OtaFileDownloader, OtaStorageProvider } from './bridge.js';
@@ -18,12 +19,16 @@ export interface DownloadProgress {
   bytesReceived: number;
   totalBytes: number;
   currentFile: string;
+  reused?: boolean;
+  bytesDownloaded?: number;
+  bytesReused?: number;
 }
 
 export interface StageBundleOptions {
   timeoutMs?: number;
   maxBundleBytes?: number;
   allowInsecureHttp?: boolean;
+  reuseFromDirs?: string[];
   signal?: AbortSignal;
   onProgress?: (progress: DownloadProgress) => void;
 }
@@ -31,12 +36,29 @@ export interface StageBundleOptions {
 export interface StageBundleResult {
   releaseId: string;
   bytesDownloaded: number;
+  bytesReused: number;
   fileCount: number;
+  reusedFileCount: number;
   durationMs: number;
 }
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 const DEFAULT_MAX_BUNDLE_BYTES = 100 * 1024 * 1024; // 100 MiB
+const MAX_BY_SIZE_CANDIDATES_PER_FILE = 16;
+
+interface LocalFileCandidate {
+  fullPath: string;
+  size: number;
+}
+
+interface LocalReuseIndex {
+  byPath: Map<string, LocalFileCandidate[]>;
+  bySize: Map<number, LocalFileCandidate[]>;
+}
+
+function normalizeSlashPath(p: string): string {
+  return p.replace(/\\/g, '/').replace(/^\/+/, '');
+}
 
 function joinUrl(baseUrl: string, relativePath: string): string {
   const normalizedBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
@@ -124,7 +146,18 @@ export class StagingManager {
       this.cleanOrphanedStaging(stagingRoot, tempId);
 
       try {
-        let bytesReceived = 0;
+        const reuseIndex = this.buildLocalReuseIndex(
+          otaRoot,
+          currentState,
+          activeReleaseId,
+          tempAppDir,
+          options.reuseFromDirs,
+        );
+        const shaCache = new Map<string, string | null>();
+
+        let bytesDownloaded = 0;
+        let bytesReused = 0;
+        let reusedFileCount = 0;
         const totalFiles = manifest.files.length;
 
         for (let i = 0; i < totalFiles; i += 1) {
@@ -133,23 +166,33 @@ export class StagingManager {
           }
 
           const file = manifest.files[i]!;
-          const fileUrl = joinUrl(assetBaseUrl, file.path);
-          assertUrlAllowed(fileUrl, allowInsecureHttp);
-
           const destPath = `${tempAppDir}/${file.path}`;
-          await this.downloader.downloadFile(fileUrl, destPath, {
-            timeoutMs,
-            maxBytes: Math.max(file.size, 1),
-            signal: options.signal,
-          });
+          const reused = this.tryReuseLocalFile(file, destPath, reuseIndex, shaCache);
 
-          bytesReceived += file.size;
+          if (reused) {
+            bytesReused += file.size;
+            reusedFileCount += 1;
+          } else {
+            const fileUrl = joinUrl(assetBaseUrl, file.path);
+            assertUrlAllowed(fileUrl, allowInsecureHttp);
+
+            await this.downloader.downloadFile(fileUrl, destPath, {
+              timeoutMs,
+              maxBytes: Math.max(file.size, 1),
+              signal: options.signal,
+            });
+            bytesDownloaded += file.size;
+          }
+
           options.onProgress?.({
             filesCompleted: i + 1,
             totalFiles,
-            bytesReceived,
+            bytesReceived: bytesDownloaded + bytesReused,
             totalBytes,
             currentFile: file.path,
+            reused,
+            bytesDownloaded,
+            bytesReused,
           });
         }
 
@@ -178,8 +221,10 @@ export class StagingManager {
 
         return {
           releaseId: manifest.releaseId,
-          bytesDownloaded: totalBytes,
+          bytesDownloaded,
+          bytesReused,
           fileCount: totalFiles,
+          reusedFileCount,
           durationMs: Math.max(0, Date.now() - startedAt),
         };
       } catch (err) {
@@ -190,6 +235,154 @@ export class StagingManager {
         this.storage.removePath(tempDir);
       }
     });
+  }
+
+  private buildLocalReuseIndex(
+    otaRoot: string,
+    state: BootState,
+    activeReleaseId: string | null,
+    tempAppDir: string,
+    explicitDirs?: string[],
+  ): LocalReuseIndex | null {
+    if (typeof this.storage.copyFile !== 'function') {
+      return null;
+    }
+
+    const candidateDirs = new Set<string>();
+    const addDir = (dirPath: string | null | undefined) => {
+      if (!dirPath) return;
+      const trimmed = dirPath.replace(/\/+$/, '');
+      if (trimmed.length === 0 || trimmed === tempAppDir) return;
+      candidateDirs.add(trimmed);
+    };
+
+    if (explicitDirs) {
+      for (const dir of explicitDirs) addDir(dir);
+    }
+    if (activeReleaseId) {
+      addDir(`${otaRoot}/releases/${activeReleaseId}/app`);
+    }
+    if (state.confirmedReleaseId) {
+      addDir(`${otaRoot}/releases/${state.confirmedReleaseId}/app`);
+    }
+    if (state.stagedReleaseId) {
+      addDir(`${otaRoot}/releases/${state.stagedReleaseId}/app`);
+    }
+    if (typeof this.storage.getEmbeddedAppPath === 'function') {
+      addDir(this.storage.getEmbeddedAppPath());
+    }
+
+    const byPath = new Map<string, LocalFileCandidate[]>();
+    const bySize = new Map<number, LocalFileCandidate[]>();
+    const seenFullPaths = new Set<string>();
+
+    for (const dir of candidateDirs) {
+      let entries;
+      try {
+        entries = this.storage.inspectDirectory(dir);
+      } catch {
+        continue;
+      }
+      for (const entry of entries) {
+        if (entry.isSymlink) continue;
+        const rel = normalizeSlashPath(entry.path);
+        const fullPath = `${dir}/${rel}`;
+        if (seenFullPaths.has(fullPath)) continue;
+        seenFullPaths.add(fullPath);
+
+        const candidate: LocalFileCandidate = { fullPath, size: entry.size };
+        const pathList = byPath.get(rel);
+        if (pathList) {
+          pathList.push(candidate);
+        } else {
+          byPath.set(rel, [candidate]);
+        }
+
+        const sizeList = bySize.get(entry.size);
+        if (sizeList) {
+          sizeList.push(candidate);
+        } else {
+          bySize.set(entry.size, [candidate]);
+        }
+      }
+    }
+
+    if (seenFullPaths.size === 0) {
+      return null;
+    }
+    return { byPath, bySize };
+  }
+
+  private getCachedCandidateSha256(
+    filePath: string,
+    shaCache: Map<string, string | null>,
+  ): string | null {
+    if (shaCache.has(filePath)) {
+      return shaCache.get(filePath) ?? null;
+    }
+    try {
+      const digest = this.crypto.sha256File(filePath).toLowerCase();
+      shaCache.set(filePath, digest);
+      return digest;
+    } catch {
+      shaCache.set(filePath, null);
+      return null;
+    }
+  }
+
+  private tryReuseLocalFile(
+    file: ManifestFileEntry,
+    destPath: string,
+    index: LocalReuseIndex | null,
+    shaCache: Map<string, string | null>,
+  ): boolean {
+    if (!index || typeof this.storage.copyFile !== 'function') {
+      return false;
+    }
+
+    const triedPaths = new Set<string>();
+
+    const tryCandidate = (candidate: LocalFileCandidate): boolean => {
+      if (candidate.size !== file.size || triedPaths.has(candidate.fullPath)) {
+        return false;
+      }
+      triedPaths.add(candidate.fullPath);
+
+      const digest = this.getCachedCandidateSha256(candidate.fullPath, shaCache);
+      if (digest !== file.sha256) {
+        return false;
+      }
+
+      try {
+        return this.storage.copyFile!(candidate.fullPath, destPath);
+      } catch {
+        return false;
+      }
+    };
+
+    const samePathCandidates = index.byPath.get(file.path);
+    if (samePathCandidates) {
+      for (const candidate of samePathCandidates) {
+        if (tryCandidate(candidate)) {
+          return true;
+        }
+      }
+    }
+
+    const sameSizeCandidates = index.bySize.get(file.size);
+    if (sameSizeCandidates) {
+      let checked = 0;
+      for (const candidate of sameSizeCandidates) {
+        if (triedPaths.has(candidate.fullPath)) continue;
+        if (checked >= MAX_BY_SIZE_CANDIDATES_PER_FILE) break;
+        checked += 1;
+        if (tryCandidate(candidate)) {
+          return true;
+        }
+      }
+    }
+
+    return false;
   }
 
   stageRollbackToEmbedded(activeReleaseId: string | null, directiveSeq?: number): Promise<void> {

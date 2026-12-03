@@ -159,6 +159,8 @@ export interface DownloadCompletedEvent extends BaseLifecycleEvent {
   bytesDownloaded: number;
   fileCount: number;
   durationMs: number;
+  reusedFileCount?: number;
+  bytesReused?: number;
 }
 
 export interface ValidationFailedEvent extends BaseLifecycleEvent {

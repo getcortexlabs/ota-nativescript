@@ -70,6 +70,14 @@ static NSMutableDictionary<NSString *, id> *gLoadedState = nil;
     return otaRoot;
 }
 
++ (NSString *)embeddedAppPath {
+    NSString *resourcePath = [[NSBundle mainBundle] resourcePath];
+    if (resourcePath.length == 0) {
+        return @"";
+    }
+    return [resourcePath stringByAppendingPathComponent:@"app"];
+}
+
 + (NSString *)stateFilePath {
     return [[self otaRootPath] stringByAppendingPathComponent:kCortexOtaStateFileName];
 }
@@ -142,7 +150,10 @@ static NSMutableDictionary<NSString *, id> *gLoadedState = nil;
         return NO;
     }
     NSString *mainRel = (NSString *)mainField;
-    if ([mainRel hasPrefix:@"/"] || [mainRel containsString:@".."] || [mainRel containsString:@"\\"]) {
+    while ([mainRel hasPrefix:@"./"]) {
+        mainRel = [mainRel substringFromIndex:2];
+    }
+    if (mainRel.length == 0 || [mainRel hasPrefix:@"/"] || [mainRel containsString:@".."] || [mainRel containsString:@"\\"]) {
         return NO;
     }
     NSString *entryPath = [appDir stringByAppendingPathComponent:mainRel];
@@ -582,6 +593,41 @@ static NSMutableDictionary<NSString *, id> *gLoadedState = nil;
 
     NSData *data = [NSJSONSerialization dataWithJSONObject:@{ @"files": entries } options:0 error:nil];
     return data ? ([[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] ?: @"{\"files\":[]}") : @"{\"files\":[]}";
+}
+
++ (BOOL)copyFile:(NSString *)srcPath to:(NSString *)dstPath {
+    if (srcPath.length == 0 || dstPath.length == 0) {
+        return NO;
+    }
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSDictionary<NSFileAttributeKey, id> *attrs = [fm attributesOfItemAtPath:srcPath error:nil];
+    if (attrs == nil || ![attrs[NSFileType] isEqualToString:NSFileTypeRegular]) {
+        return NO;
+    }
+    NSString *parent = [dstPath stringByDeletingLastPathComponent];
+    if (parent.length > 0) {
+        NSError *dirErr = nil;
+        if (![fm createDirectoryAtPath:parent
+           withIntermediateDirectories:YES
+                            attributes:nil
+                                 error:&dirErr]) {
+            NSLog(@"[CortexOta] Failed to create parent directory for copy %@: %@", dstPath, dirErr);
+            return NO;
+        }
+    }
+    if ([fm fileExistsAtPath:dstPath]) {
+        NSError *rmErr = nil;
+        if (![fm removeItemAtPath:dstPath error:&rmErr]) {
+            NSLog(@"[CortexOta] Failed to remove existing copy target %@: %@", dstPath, rmErr);
+            return NO;
+        }
+    }
+    NSError *cpErr = nil;
+    BOOL ok = [fm copyItemAtPath:srcPath toPath:dstPath error:&cpErr];
+    if (!ok) {
+        NSLog(@"[CortexOta] Failed to copy file %@ -> %@: %@", srcPath, dstPath, cpErr);
+    }
+    return ok;
 }
 
 + (BOOL)moveDirectoryAtomic:(NSString *)srcPath to:(NSString *)dstPath {

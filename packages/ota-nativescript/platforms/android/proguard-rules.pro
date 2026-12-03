@@ -9,10 +9,12 @@
     public static java.lang.String getBootInfoJson();
     public static boolean markReady();
     public static java.lang.String getOtaRootPath();
+    public static java.lang.String getEmbeddedAppPath();
     public static java.lang.String getEmbeddedConfigJson();
     public static java.lang.String readStateJson();
     public static boolean writeStateJsonAtomic(java.lang.String);
     public static java.lang.String inspectDirectoryJson(java.lang.String);
+    public static boolean copyFile(java.lang.String, java.lang.String);
     public static boolean moveDirectoryAtomic(java.lang.String, java.lang.String);
     public static boolean removePath(java.lang.String);
     public static java.lang.String listDirectoriesJson(java.lang.String);

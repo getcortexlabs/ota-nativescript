@@ -469,4 +469,172 @@ describe('CLI keygen, pack, verify and local fixture server (#12)', () => {
     ).toBe(204);
     expect(handler.receivedEvents).toHaveLength(1);
   });
+
+  it('refuses packing Android OTA bundles when V8 heap snapshots are configured or embedded (#16)', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ota-pack-snap-'));
+    const keysDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ota-keys-snap-'));
+    tempDirs.push(root, keysDir);
+
+    const kp = generateEd25519Keypair({ keyId: 'k1', outDir: keysDir });
+    write(
+      path.join(root, 'package.json'),
+      JSON.stringify({
+        name: 'snap-app',
+        dependencies: { '@nativescript/core': '9.1.4' },
+        devDependencies: { '@nativescript/android': '9.1.3' },
+      }),
+    );
+    write(
+      path.join(root, 'nativescript.config.ts'),
+      `export default { id: 'com.example.snap', android: { codeCache: true } };\n`,
+    );
+    const androidBundleDir = path.join(root, 'platforms/android/app/src/main/assets/app');
+    write(
+      path.join(androidBundleDir, 'package.json'),
+      '{"main":"bundle","android":{"codeCache":true}}\n',
+    );
+    write(path.join(androidBundleDir, 'bundle.mjs'), 'export const v = 1;\n');
+
+    // 1. V8 codeCache: true without V8 heap snapshots packs cleanly!
+    const okPacked = packOtaBundle({
+      platform: 'android',
+      releaseId: 'ota-codecache-ok',
+      privateKeyPath: kp.privateKeyPath,
+      keyId: kp.keyId,
+      projectDir: root,
+      outDir: path.join(root, 'out-ok'),
+      appId: 'com.example.snap',
+      targetBuild: '1',
+      runtimeContract: 'android-rc-1',
+    });
+    expect(okPacked.fileCount).toBe(2);
+
+    // 2. Adding libsnapshot.so under snapshot-build refuses packing with clear guidance.
+    write(
+      path.join(
+        root,
+        'platforms/android/app/snapshot-build/build/ndk-build/libs/arm64-v8a/libsnapshot.so',
+      ),
+      Buffer.from('ELF_SNAPSHOT'),
+    );
+    const errs: string[] = [];
+    const code = await runCli(
+      [
+        'pack',
+        '--platform',
+        'android',
+        '--project',
+        root,
+        '--release-id',
+        'ota-snap-blocked',
+        '--private-key',
+        kp.privateKeyPath,
+        '--key-id',
+        kp.keyId,
+        '--app-id',
+        'com.example.snap',
+        '--target-build',
+        '1',
+        '--runtime-contract',
+        'android-rc-1',
+        '--out',
+        path.join(root, 'out-blocked'),
+      ],
+      { stdout: () => undefined, stderr: (s) => errs.push(s) },
+    );
+    expect(code).toBe(1);
+    expect(errs.join('\n')).toContain('Detected Android V8 heap snapshot');
+    expect(errs.join('\n')).toContain('libsnapshot.so');
+    expect(errs.join('\n')).toContain('android.codeCache');
+
+    // 3. Explicit --allow-snapshot permits packing when intentionally overridden.
+    const overrideCode = await runCli(
+      [
+        'pack',
+        '--platform',
+        'android',
+        '--project',
+        root,
+        '--release-id',
+        'ota-snap-override',
+        '--private-key',
+        kp.privateKeyPath,
+        '--key-id',
+        kp.keyId,
+        '--app-id',
+        'com.example.snap',
+        '--target-build',
+        '1',
+        '--runtime-contract',
+        'android-rc-1',
+        '--allow-snapshot',
+        '--out',
+        path.join(root, 'out-override'),
+      ],
+      { stdout: () => undefined, stderr: () => undefined },
+    );
+    expect(overrideCode).toBe(0);
+
+    // 4. Even with --allow-snapshot, TNSSnapshot.blob inside bundleDir itself is always forbidden.
+    write(path.join(androidBundleDir, 'TNSSnapshot.blob'), Buffer.from('BLOB'));
+    expect(() =>
+      packOtaBundle({
+        platform: 'android',
+        releaseId: 'ota-blob-blocked',
+        privateKeyPath: kp.privateKeyPath,
+        keyId: kp.keyId,
+        projectDir: root,
+        allowSnapshot: true,
+        outDir: path.join(root, 'out-blob'),
+        appId: 'com.example.snap',
+        targetBuild: '1',
+        runtimeContract: 'android-rc-1',
+      }),
+    ).toThrowError(OtaError);
+  });
+
+  it('packs and verifies NativeScript Vite / Rollup ESM production bundle layouts (#15)', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ota-pack-vite-'));
+    const keysDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ota-keys-vite-'));
+    tempDirs.push(root, keysDir);
+
+    const kp = generateEd25519Keypair({ keyId: 'vite-k1', outDir: keysDir });
+
+    // Simulate standalone .ns-vite-build/android Rollup/Rolldown ESM output without platforms/ dir
+    const viteOut = path.join(root, '.ns-vite-build', 'android');
+    write(
+      path.join(viteOut, 'package.json'),
+      JSON.stringify({ name: 'vite-demo', bundler: 'vite', main: './bundle.mjs' }),
+    );
+    write(path.join(viteOut, 'bundle.mjs'), 'import "./vendor.mjs"; export const ok = 1;\n');
+    write(path.join(viteOut, 'vendor.mjs'), 'export const ns = true;\n');
+    write(path.join(viteOut, 'activity.android.mjs'), 'export const act = true;\n');
+    write(path.join(viteOut, 'rolldown-runtime-B4JZcQaN.mjs'), 'export const rt = 1;\n');
+    write(path.join(viteOut, 'ota-vite-lazy-DHwe5PU5.mjs'), 'export const lazy = 2;\n');
+    write(path.join(viteOut, 'assets/ota.worker-DNBexF4e.js'), 'self.onmessage = () => {};\n');
+    write(path.join(viteOut, 'assets/badge.png'), Buffer.from('PNG_VITE'));
+    write(path.join(viteOut, 'fonts/lucide.ttf'), Buffer.from('TTF_VITE'));
+
+    const packed = packOtaBundle({
+      platform: 'android',
+      releaseId: 'ota-vite-2',
+      privateKeyPath: kp.privateKeyPath,
+      keyId: kp.keyId,
+      projectDir: root,
+      outDir: path.join(root, 'out-vite'),
+      appId: 'com.getcortexlabs.otavite',
+      targetBuild: '1',
+      runtimeContract: 'android-vite-v1',
+    });
+
+    expect(packed.signedManifest.manifest.entry).toBe('bundle.mjs');
+    expect(packed.fileCount).toBe(9);
+    expect(
+      verifyPackedBundle({
+        bundleDir: packed.outDir,
+        publicKey: kp.publicKeyRawBase64,
+        platform: 'android',
+      }).valid,
+    ).toBe(true);
+  });
 });

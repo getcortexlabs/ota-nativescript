@@ -38,7 +38,9 @@ export type StageResult =
       status: 'staged';
       releaseId: string;
       bytesDownloaded: number;
+      bytesReused: number;
       fileCount: number;
+      reusedFileCount: number;
       durationMs: number;
     }
   | { status: 'rollback_staged' };
@@ -368,6 +370,7 @@ export function createOtaUpdates(options: OtaUpdatesOptions = {}): OtaUpdatesApi
             timeoutMs: stageOptions.timeoutMs ?? options.timeoutMs,
             maxBundleBytes: stageOptions.maxBundleBytes ?? options.maxBundleBytes,
             allowInsecureHttp: cfg.allowInsecureHttp,
+            reuseFromDirs: bootInfo.bundlePath ? [bootInfo.bundlePath] : undefined,
             signal: stageOptions.signal,
             onProgress: stageOptions.onProgress,
           },
@@ -381,6 +384,8 @@ export function createOtaUpdates(options: OtaUpdatesOptions = {}): OtaUpdatesApi
           bytesDownloaded: result.bytesDownloaded,
           fileCount: result.fileCount,
           durationMs: result.durationMs,
+          reusedFileCount: result.reusedFileCount,
+          bytesReused: result.bytesReused,
         });
         emitEvent({
           ...base,

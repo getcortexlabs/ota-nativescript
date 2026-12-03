@@ -3,6 +3,7 @@ export { PROTOCOL_VERSION } from '@getcortexlabs/ota-protocol';
 export {
   FINGERPRINT_SCHEMA_VERSION,
   computeRuntimeFingerprint,
+  detectAndroidV8SnapshotConfig,
   diffRuntimeFingerprints,
   extractBundleNativeRegistrations,
   formatFingerprintDiff,
@@ -11,7 +12,9 @@ export {
   normalizeIosInfoPlist,
 } from './fingerprint.js';
 export type {
+  AndroidV8SnapshotInspection,
   ComputeFingerprintOptions,
+  DetectAndroidSnapshotOptions,
   FingerprintDiff,
   FingerprintSection,
   FingerprintSectionName,

@@ -61,6 +61,15 @@ public final class OtaBootstrapper {
         }
     }
 
+    public static String getEmbeddedAppPath() {
+        synchronized (LOCK) {
+            if (sOtaRoot == null) {
+                return "";
+            }
+            return new File(new File(sOtaRoot, EMBEDDED_DIR_NAME), "app").getAbsolutePath();
+        }
+    }
+
     public static String getEmbeddedConfigJson() {
         synchronized (LOCK) {
             return sEmbeddedConfigJson != null ? sEmbeddedConfigJson : "";
@@ -159,6 +168,45 @@ public final class OtaBootstrapper {
                 item.put("isSymlink", false);
                 out.put(item);
             }
+        }
+    }
+
+    public static boolean copyFile(String srcPath, String dstPath) {
+        if (srcPath == null || srcPath.isEmpty() || dstPath == null || dstPath.isEmpty()) {
+            return false;
+        }
+        try {
+            StructStat stat = Os.lstat(srcPath);
+            if (OsConstants.S_ISLNK(stat.st_mode) || !OsConstants.S_ISREG(stat.st_mode)) {
+                return false;
+            }
+        } catch (ErrnoException e) {
+            return false;
+        }
+
+        File src = new File(srcPath);
+        File dst = new File(dstPath);
+        File parent = dst.getParentFile();
+        if (parent != null && !parent.exists() && !parent.mkdirs()) {
+            return false;
+        }
+        if (dst.exists()) {
+            deleteRecursively(dst);
+        }
+
+        try (FileInputStream fis = new FileInputStream(src);
+             FileOutputStream fos = new FileOutputStream(dst, false)) {
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = fis.read(buf)) != -1) {
+                fos.write(buf, 0, n);
+            }
+            fos.flush();
+            return true;
+        } catch (IOException e) {
+            Log.w(TAG, "Failed to copy local candidate " + srcPath + " -> " + dstPath, e);
+            dst.delete();
+            return false;
         }
     }
 
@@ -408,6 +456,14 @@ public final class OtaBootstrapper {
             // Atomically point files/app symlink at the chosen immutable app directory.
             switchActiveAppSymlink(filesDir, selectedAppDir);
 
+            boolean v8SnapshotDetected = detectEmbeddedV8Snapshot(context, embeddedAppDir);
+            if (v8SnapshotDetected) {
+                Log.w(TAG, "Detected embedded V8 heap snapshot artifact (libsnapshot.so/TNSSnapshot.blob) "
+                        + "alongside OTA bootstrapper. V8 heap snapshots bake JS module state into the binary "
+                        + "and are incompatible with OTA bundles; rebuild Android without V8 heap snapshots "
+                        + "(use android.codeCache: true on NativeScript 9.x instead).");
+            }
+
             sLoadedState = state;
             JSONObject bootInfo = new JSONObject();
             bootInfo.put("source", selectedSource);
@@ -420,10 +476,27 @@ public final class OtaBootstrapper {
             bootInfo.put("launchAttempts", launchAttempts);
             Object lastRecovery = state.opt("lastRecovery");
             bootInfo.put("lastRecovery", lastRecovery != null ? lastRecovery : JSONObject.NULL);
+            bootInfo.put("v8SnapshotDetected", v8SnapshotDetected);
             sCurrentBootInfo = bootInfo;
 
             return true;
         }
+    }
+
+    private static boolean detectEmbeddedV8Snapshot(Context context, File embeddedAppDir) {
+        try {
+            ApplicationInfo appInfo = context.getApplicationInfo();
+            if (appInfo != null && appInfo.nativeLibraryDir != null && !appInfo.nativeLibraryDir.isEmpty()) {
+                File nativeLibDir = new File(appInfo.nativeLibraryDir);
+                if (new File(nativeLibDir, "libsnapshot.so").exists()
+                        || new File(nativeLibDir, "libTNSSnapshot.so").exists()) {
+                    return true;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return new File(embeddedAppDir, "snapshot.blob").exists()
+                || new File(embeddedAppDir, "TNSSnapshot.blob").exists();
     }
 
     private static String readEmbeddedConfigAsset(Context context) {
@@ -701,6 +774,9 @@ public final class OtaBootstrapper {
         try {
             JSONObject pkg = new JSONObject(readTextFile(pkgFile));
             String mainRel = pkg.optString("main", "");
+            while (mainRel.startsWith("./")) {
+                mainRel = mainRel.substring(2);
+            }
             if (mainRel.isEmpty() || mainRel.startsWith("/") || mainRel.contains("..") || mainRel.contains("\\")) {
                 return false;
             }

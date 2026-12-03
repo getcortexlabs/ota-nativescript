@@ -84,8 +84,10 @@ function createHarness(mockFetch: typeof fetch) {
     return out;
   };
 
+  const embeddedAppDir = path.join(root, 'embedded', 'app');
   const storage: OtaStorageProvider = {
     getOtaRootPath: () => root,
+    getEmbeddedAppPath: () => embeddedAppDir,
     readStateJson: () => (fs.existsSync(statePath) ? fs.readFileSync(statePath, 'utf8') : ''),
     writeStateJsonAtomic: (json) => {
       const tmp = `${statePath}.tmp`;
@@ -94,6 +96,14 @@ function createHarness(mockFetch: typeof fetch) {
       return true;
     },
     inspectDirectory: (dir) => walk(dir),
+    copyFile: (src, dst) => {
+      if (!fs.existsSync(src)) return false;
+      const st = fs.lstatSync(src);
+      if (st.isSymbolicLink() || !st.isFile()) return false;
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.copyFileSync(src, dst);
+      return true;
+    },
     moveDirectoryAtomic: (src, dst) => {
       fs.mkdirSync(path.dirname(dst), { recursive: true });
       if (fs.existsSync(dst)) fs.rmSync(dst, { recursive: true, force: true });
@@ -170,6 +180,7 @@ function createHarness(mockFetch: typeof fetch) {
 
   return {
     root,
+    embeddedAppDir,
     statePath,
     keyId,
     publicKeyRawBase64,
@@ -682,5 +693,222 @@ describe('staging manager, HttpUpdateClient, GC and public SDK API (#8, #10)', (
     expect(finalState.stagedReleaseId).toBe('ota-202');
     expect(finalState.lastDirectiveSeq).toBe(2);
     expect(fs.existsSync(path.join(h.root, 'releases/ota-202/app/bundle.mjs'))).toBe(true);
+  });
+
+  it('reuses unchanged files across releases by sha256+size without HTTP download, isolates GC, and falls back on local corruption (#17)', async () => {
+    const baseUrl = 'https://updates.example.com';
+    const sharedLogo = Buffer.alloc(4096, 0x42);
+    const sharedFont = Buffer.alloc(8192, 0x55);
+    const sharedChunk = Buffer.from('export const vendor = "unchanged-chunk-payload";\n');
+
+    const v2Files: Record<string, Buffer> = {
+      'package.json': Buffer.from('{"main":"bundle"}\n'),
+      'bundle.mjs': Buffer.from('export const version = "ota-v2";\n'),
+      'assets/logo.png': sharedLogo,
+      'fonts/inter.ttf': sharedFont,
+      // Same bytes as old vendor chunk under a new Rollup-style filename
+      'chunks/vendor-newname.mjs': sharedChunk,
+    };
+    const v2Manifest = buildManifest('ota-v2', v2Files);
+
+    const v3Files: Record<string, Buffer> = {
+      ...v2Files,
+      'bundle.mjs': Buffer.from('export const version = "ota-v3";\n'),
+    };
+    const v3Manifest = buildManifest('ota-v3', v3Files);
+
+    const requestedAssetUrls: string[] = [];
+    let signManifestFn!: (m: ReleaseManifest) => unknown;
+
+    const mockFetch = createMockFetch((url) => {
+      if (url === `${baseUrl}/v2/manifest.json`) {
+        return { body: JSON.stringify(signManifestFn(v2Manifest)) };
+      }
+      if (url === `${baseUrl}/v3/manifest.json`) {
+        return { body: JSON.stringify(signManifestFn(v3Manifest)) };
+      }
+      if (url.startsWith(`${baseUrl}/v2/files/`)) {
+        const rel = url.slice(`${baseUrl}/v2/files/`.length);
+        requestedAssetUrls.push(`v2:${rel}`);
+        const buf = v2Files[rel];
+        if (buf) return { body: buf };
+      }
+      if (url.startsWith(`${baseUrl}/v3/files/`)) {
+        const rel = url.slice(`${baseUrl}/v3/files/`.length);
+        requestedAssetUrls.push(`v3:${rel}`);
+        const buf = v3Files[rel];
+        if (buf) return { body: buf };
+      }
+      return { status: 404 };
+    });
+
+    const h = createHarness(mockFetch);
+    tempDirs.push(h.root);
+    signManifestFn = h.signManifest;
+
+    // Seed embedded app with unchanged font & package.json, and active confirmed release ota-v1
+    // with unchanged logo + renamed vendor chunk.
+    fs.mkdirSync(path.join(h.embeddedAppDir, 'fonts'), { recursive: true });
+    fs.writeFileSync(path.join(h.embeddedAppDir, 'package.json'), v2Files['package.json']!);
+    fs.writeFileSync(path.join(h.embeddedAppDir, 'fonts/inter.ttf'), sharedFont);
+
+    const v1AppDir = path.join(h.root, 'releases/ota-v1/app');
+    fs.mkdirSync(path.join(v1AppDir, 'assets'), { recursive: true });
+    fs.mkdirSync(path.join(v1AppDir, 'chunks'), { recursive: true });
+    fs.writeFileSync(path.join(v1AppDir, 'package.json'), v2Files['package.json']!);
+    fs.writeFileSync(
+      path.join(v1AppDir, 'bundle.mjs'),
+      Buffer.from('export const version = "ota-v1";\n'),
+    );
+    fs.writeFileSync(path.join(v1AppDir, 'assets/logo.png'), sharedLogo);
+    fs.writeFileSync(path.join(v1AppDir, 'chunks/vendor-oldname.mjs'), sharedChunk);
+
+    const seedState = JSON.parse(fs.readFileSync(h.statePath, 'utf8'));
+    seedState.confirmedReleaseId = 'ota-v1';
+    fs.writeFileSync(h.statePath, JSON.stringify(seedState));
+
+    let currentBoot: NativeBootInfo = {
+      source: 'ota',
+      releaseId: 'ota-v1',
+      bundlePath: v1AppDir,
+      binaryVersion: '1.0.0',
+      targetBuild: '42',
+      runtimeContract: 'ios-rc-1',
+      pendingConfirmation: false,
+      launchAttempts: 0,
+      lastRecovery: null,
+    };
+
+    const sdk = createOtaUpdates({
+      platform: 'ios',
+      config: {
+        appId: 'com.getcortexlabs.example',
+        endpoint: `${baseUrl}/check`,
+        channel: 'production',
+        runtimeContract: 'ios-rc-1',
+        publicKeys: { [h.keyId]: h.publicKeyRawBase64 },
+      },
+      client: new HttpUpdateClient({ endpoint: `${baseUrl}/check`, fetchImpl: mockFetch }),
+      crypto: h.nodeCrypto,
+      storage: h.storage,
+      downloader: h.downloader,
+      bootBridge: {
+        getBootInfo: () => currentBoot,
+        markReady: () => true,
+      },
+    });
+
+    const events: OtaLifecycleEvent[] = [];
+    sdk.onEvent((e) => events.push(e));
+
+    const v2Directive: UpdateDirective = {
+      protocolVersion: 1,
+      directiveId: 'dir-v2',
+      directiveSeq: 1,
+      issuedAt: '2026-12-03T00:01:00Z',
+      appId: 'com.getcortexlabs.example',
+      platform: 'ios',
+      targetBuild: '42',
+      runtimeContract: 'ios-rc-1',
+      channel: 'production',
+      action: 'update',
+      releaseId: 'ota-v2',
+      manifestUrl: `${baseUrl}/v2/manifest.json`,
+      assetBaseUrl: `${baseUrl}/v2/files/`,
+    };
+
+    const progressFlags: Array<{ file: string; reused: boolean | undefined }> = [];
+    const r2 = await sdk.downloadAndStage(v2Directive, {
+      onProgress: (p) => progressFlags.push({ file: p.currentFile, reused: p.reused }),
+    });
+
+    // Only bundle.mjs should have been downloaded over HTTP; all 4 other files reused locally!
+    expect(requestedAssetUrls).toEqual(['v2:bundle.mjs']);
+    expect(r2.status).toBe('staged');
+    if (r2.status === 'staged') {
+      expect(r2.fileCount).toBe(5);
+      expect(r2.reusedFileCount).toBe(4);
+      expect(r2.bytesDownloaded).toBe(v2Files['bundle.mjs']!.length);
+      expect(r2.bytesReused).toBe(
+        v2Files['package.json']!.length +
+          sharedLogo.length +
+          sharedFont.length +
+          sharedChunk.length,
+      );
+    }
+    expect(progressFlags.find((p) => p.file === 'bundle.mjs')?.reused).toBe(false);
+    expect(progressFlags.find((p) => p.file === 'assets/logo.png')?.reused).toBe(true);
+    expect(progressFlags.find((p) => p.file === 'fonts/inter.ttf')?.reused).toBe(true);
+    expect(progressFlags.find((p) => p.file === 'chunks/vendor-newname.mjs')?.reused).toBe(true);
+
+    const downloadEv = events.find((e) => e.type === 'download_completed');
+    expect(downloadEv?.type).toBe('download_completed');
+    if (downloadEv?.type === 'download_completed') {
+      expect(downloadEv.bytesDownloaded).toBe(v2Files['bundle.mjs']!.length);
+      expect(downloadEv.reusedFileCount).toBe(4);
+      expect(downloadEv.bytesReused).toBeGreaterThan(12000);
+    }
+
+    // Simulate booting & confirming ota-v2, then reclaiming ota-v1 via GC.
+    const stateAfterV2 = JSON.parse(fs.readFileSync(h.statePath, 'utf8'));
+    stateAfterV2.confirmedReleaseId = 'ota-v2';
+    stateAfterV2.stagedReleaseId = null;
+    fs.writeFileSync(h.statePath, JSON.stringify(stateAfterV2));
+    currentBoot = {
+      ...currentBoot,
+      releaseId: 'ota-v2',
+      bundlePath: path.join(h.root, 'releases/ota-v2/app'),
+    };
+
+    const reclaimed = await sdk.collectGarbage();
+    expect(reclaimed).toEqual(['ota-v1']);
+    expect(fs.existsSync(path.join(h.root, 'releases/ota-v1'))).toBe(false);
+    // Reused files in ota-v2 remain completely intact after ota-v1 is deleted!
+    expect(fs.readFileSync(path.join(h.root, 'releases/ota-v2/app/assets/logo.png'))).toEqual(
+      sharedLogo,
+    );
+    expect(
+      fs.readFileSync(path.join(h.root, 'releases/ota-v2/app/chunks/vendor-newname.mjs')),
+    ).toEqual(sharedChunk);
+
+    // Corrupt local assets/logo.png in ota-v2 (same byte length, altered content) and replace
+    // chunks/vendor-newname.mjs with a symlink -> staging ota-v3 must detect both mismatches
+    // and transparently fall back to HTTP download for those two files (plus bundle.mjs)!
+    const corruptedLogo = Buffer.alloc(sharedLogo.length, 0x99);
+    fs.writeFileSync(path.join(h.root, 'releases/ota-v2/app/assets/logo.png'), corruptedLogo);
+    fs.unlinkSync(path.join(h.root, 'releases/ota-v2/app/chunks/vendor-newname.mjs'));
+    fs.symlinkSync(
+      path.join(h.root, 'releases/ota-v2/app/bundle.mjs'),
+      path.join(h.root, 'releases/ota-v2/app/chunks/vendor-newname.mjs'),
+    );
+
+    requestedAssetUrls.length = 0;
+    const v3Directive: UpdateDirective = {
+      ...v2Directive,
+      directiveId: 'dir-v3',
+      directiveSeq: 2,
+      releaseId: 'ota-v3',
+      manifestUrl: `${baseUrl}/v3/manifest.json`,
+      assetBaseUrl: `${baseUrl}/v3/files/`,
+    };
+
+    const r3 = await sdk.downloadAndStage(v3Directive);
+    expect(r3.status).toBe('staged');
+    expect(requestedAssetUrls.sort()).toEqual([
+      'v3:assets/logo.png',
+      'v3:bundle.mjs',
+      'v3:chunks/vendor-newname.mjs',
+    ]);
+    if (r3.status === 'staged') {
+      // package.json and fonts/inter.ttf still reused locally!
+      expect(r3.reusedFileCount).toBe(2);
+      expect(r3.bytesReused).toBe(v3Files['package.json']!.length + sharedFont.length);
+      expect(r3.bytesDownloaded).toBe(
+        v3Files['bundle.mjs']!.length + sharedLogo.length + sharedChunk.length,
+      );
+    }
+    expect(fs.readFileSync(path.join(h.root, 'releases/ota-v3/app/assets/logo.png'))).toEqual(
+      sharedLogo,
+    );
   });
 });

@@ -48,6 +48,21 @@ export interface ComputeFingerprintOptions {
   now?: () => string;
 }
 
+export interface AndroidV8SnapshotInspection {
+  detected: boolean;
+  artifacts: string[];
+  configSignals: string[];
+  codeCacheEnabled: boolean;
+  v8Flags: string | null;
+}
+
+export interface DetectAndroidSnapshotOptions {
+  projectDir?: string;
+  platformsDir?: string;
+  appResourcesDir?: string;
+  bundleDir?: string;
+}
+
 const IGNORED_NAMES = new Set(['.DS_Store', 'Thumbs.db', 'ota_nativescript.aar']);
 
 function sha256Hex(data: Buffer | string): string {
@@ -256,6 +271,145 @@ function readAndroidBinaryVersionInfo(appGradlePath: string): {
   };
 }
 
+const SNAPSHOT_FILE_RE = /^(?:lib(?:tns)?snapshot\.so|(?:tns)?snapshot\.blob|snapshot\.js)$/i;
+
+/**
+ * Inspects an Android NativeScript project / prepared bundle for legacy V8 heap snapshot
+ * artifacts or configuration (libsnapshot.so, TNSSnapshot.blob, snapshot-build/, useV8Snapshot)
+ * as well as NativeScript 9.x V8 codeCache and v8Flags configuration.
+ */
+export function detectAndroidV8SnapshotConfig(
+  options: DetectAndroidSnapshotOptions,
+): AndroidV8SnapshotInspection {
+  const projectDir = options.projectDir ? path.resolve(options.projectDir) : undefined;
+  const platformsDir = options.platformsDir
+    ? path.resolve(options.platformsDir)
+    : projectDir
+      ? path.join(projectDir, 'platforms')
+      : undefined;
+  const appResourcesDir = options.appResourcesDir
+    ? path.resolve(options.appResourcesDir)
+    : projectDir
+      ? path.join(projectDir, 'App_Resources', 'Android')
+      : undefined;
+  const bundleDir = options.bundleDir
+    ? path.resolve(options.bundleDir)
+    : platformsDir
+      ? path.join(platformsDir, 'android', 'app', 'src', 'main', 'assets', 'app')
+      : undefined;
+
+  const artifacts = new Set<string>();
+  const configSignals = new Set<string>();
+  let codeCacheEnabled = false;
+  let v8Flags: string | null = null;
+
+  const scanDirForSnapshots = (
+    dir: string | undefined,
+    labelPrefix: string,
+    matchAllSo = false,
+  ) => {
+    if (!dir || !fs.existsSync(dir)) return;
+    for (const { rel } of walkFilesSorted(dir)) {
+      const base = path.posix.basename(rel);
+      const lower = base.toLowerCase();
+      if (
+        SNAPSHOT_FILE_RE.test(base) ||
+        lower.endsWith('.blob') ||
+        (matchAllSo && lower.endsWith('.so'))
+      ) {
+        artifacts.add(`${labelPrefix}/${rel}`);
+      }
+    }
+  };
+
+  if (platformsDir) {
+    const androidAppDir = path.join(platformsDir, 'android', 'app');
+    scanDirForSnapshots(
+      path.join(androidAppDir, 'snapshot-build'),
+      'platforms/android/app/snapshot-build',
+      true,
+    );
+    scanDirForSnapshots(
+      path.join(androidAppDir, 'src', 'main', 'jniLibs'),
+      'platforms/android/app/src/main/jniLibs',
+    );
+    scanDirForSnapshots(path.join(androidAppDir, 'libs', 'jni'), 'platforms/android/app/libs/jni');
+  }
+  if (appResourcesDir) {
+    scanDirForSnapshots(path.join(appResourcesDir, 'libs'), 'App_Resources/Android/libs');
+  }
+  if (bundleDir) {
+    scanDirForSnapshots(bundleDir, 'bundle');
+  }
+
+  const inspectPkgAndroidSection = (pkgPath: string, label: string) => {
+    const pkg = readJsonIfExists(pkgPath);
+    if (!pkg) return;
+    const androidCfg =
+      pkg.android && typeof pkg.android === 'object'
+        ? (pkg.android as Record<string, unknown>)
+        : null;
+    if (!androidCfg) return;
+    for (const flagKey of ['useV8Snapshot', 'v8Snapshot', 'snapshot'] as const) {
+      if (androidCfg[flagKey] === true) {
+        configSignals.add(`${label}:android.${flagKey}=true`);
+      }
+    }
+    if (androidCfg.codeCache === true) {
+      codeCacheEnabled = true;
+    }
+    if (typeof androidCfg.v8Flags === 'string' && androidCfg.v8Flags.trim().length > 0) {
+      v8Flags = androidCfg.v8Flags.trim();
+    }
+  };
+
+  if (projectDir) {
+    inspectPkgAndroidSection(path.join(projectDir, 'package.json'), 'package.json');
+
+    for (const cfgName of ['nativescript.config.ts', 'nativescript.config.js']) {
+      const cfgPath = path.join(projectDir, cfgName);
+      if (!fs.existsSync(cfgPath)) continue;
+      const content = fs.readFileSync(cfgPath, 'utf8');
+      if (/\b(?:useV8Snapshot|v8Snapshot|snapshot)\s*:\s*true\b/.test(content)) {
+        configSignals.add(`${cfgName}:snapshot=true`);
+      }
+      if (/\bcodeCache\s*:\s*true\b/.test(content)) {
+        codeCacheEnabled = true;
+      }
+      const flagsMatch = content.match(/\bv8Flags\s*:\s*["']([^"']+)["']/);
+      if (flagsMatch?.[1]?.trim()) {
+        v8Flags = flagsMatch[1].trim();
+      }
+    }
+
+    const webpackCfgPath = path.join(projectDir, 'webpack.config.js');
+    if (fs.existsSync(webpackCfgPath)) {
+      const content = fs.readFileSync(webpackCfgPath, 'utf8');
+      if (/\bNativeScriptSnapshotPlugin\b/.test(content)) {
+        configSignals.add('webpack.config.js:NativeScriptSnapshotPlugin');
+      }
+      if (/\buseV8Snapshot\s*:\s*true\b/.test(content)) {
+        configSignals.add('webpack.config.js:useV8Snapshot=true');
+      }
+    }
+  }
+
+  if (bundleDir) {
+    inspectPkgAndroidSection(path.join(bundleDir, 'package.json'), 'bundle/package.json');
+  }
+
+  const sortedArtifacts = [...artifacts].sort();
+  const sortedConfigSignals = [...configSignals].sort();
+
+  return {
+    detected: sortedArtifacts.length > 0 || sortedConfigSignals.length > 0,
+    artifacts: sortedArtifacts,
+    configSignals: sortedConfigSignals,
+    codeCacheEnabled,
+    v8Flags,
+  };
+}
+
 function findIosAppBundleDir(iosPlatformsDir: string): string | null {
   if (!fs.existsSync(iosPlatformsDir)) return null;
   for (const entry of fs.readdirSync(iosPlatformsDir, { withFileTypes: true })) {
@@ -390,6 +544,32 @@ export function computeRuntimeFingerprint(options: ComputeFingerprintOptions): R
     }
   }
 
+  const bundleDir =
+    options.bundleDir !== undefined
+      ? path.resolve(options.bundleDir)
+      : platform === 'ios'
+        ? findIosAppBundleDir(path.join(platformsDir, 'ios'))
+        : path.join(platformsDir, 'android', 'app', 'src', 'main', 'assets', 'app');
+
+  if (platform === 'android') {
+    const snapshotInfo = detectAndroidV8SnapshotConfig({
+      projectDir,
+      platformsDir,
+      appResourcesDir,
+      bundleDir: bundleDir ?? undefined,
+    });
+    runtimeEntries['android:v8Snapshot'] = snapshotInfo.detected
+      ? `enabled:${sha256Hex(
+          canonicalizeJson({
+            artifacts: snapshotInfo.artifacts,
+            configSignals: snapshotInfo.configSignals,
+          }),
+        )}`
+      : 'disabled';
+    runtimeEntries['android:v8CodeCache'] = snapshotInfo.codeCacheEnabled ? 'enabled' : 'disabled';
+    runtimeEntries['android:v8Flags'] = snapshotInfo.v8Flags ?? 'default';
+  }
+
   // 2. Resolved native plugins & native dependencies
   const pluginEntries: Record<string, string> = {};
   const plugins = discoverNativePlugins(projectDir, platform, platformsDir);
@@ -470,12 +650,6 @@ export function computeRuntimeFingerprint(options: ComputeFingerprintOptions): R
 
   // 5. Static bindings & native class/delegate registrations
   const bindingEntries: Record<string, string> = {};
-  const bundleDir =
-    options.bundleDir !== undefined
-      ? path.resolve(options.bundleDir)
-      : platform === 'ios'
-        ? findIosAppBundleDir(path.join(platformsDir, 'ios'))
-        : path.join(platformsDir, 'android', 'app', 'src', 'main', 'assets', 'app');
 
   if (platform === 'android') {
     const sbgPath = path.join(platformsDir, 'android', 'build-tools', 'sbg-bindings.txt');

@@ -744,8 +744,8 @@ export function validateLifecycleEvent(input: unknown): OtaLifecycleEvent {
   };
 
   switch (obj.type) {
-    case 'download_completed':
-      return {
+    case 'download_completed': {
+      const event: Extract<OtaLifecycleEvent, { type: 'download_completed' }> = {
         ...base,
         type: 'download_completed',
         releaseId: assertReleaseId(obj.releaseId, OTA_ERROR_CODES.EVENT_INVALID),
@@ -761,6 +761,22 @@ export function validateLifecycleEvent(input: unknown): OtaLifecycleEvent {
           'durationMs',
         ),
       };
+      if (obj.reusedFileCount !== undefined) {
+        event.reusedFileCount = assertNonNegativeInt(
+          obj.reusedFileCount,
+          OTA_ERROR_CODES.EVENT_INVALID,
+          'reusedFileCount',
+        );
+      }
+      if (obj.bytesReused !== undefined) {
+        event.bytesReused = assertNonNegativeInt(
+          obj.bytesReused,
+          OTA_ERROR_CODES.EVENT_INVALID,
+          'bytesReused',
+        );
+      }
+      return event;
+    }
     case 'validation_failed': {
       const errorCode = assertNonEmptyString(
         obj.errorCode,
