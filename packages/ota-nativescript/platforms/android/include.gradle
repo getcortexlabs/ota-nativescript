@@ -1,0 +1,14 @@
+def otaPluginAndroidDir = buildscript.sourceFile.parentFile
+
+android {
+    sourceSets {
+        main {
+            java.srcDirs += new File(otaPluginAndroidDir, "native-src/java")
+        }
+    }
+    buildTypes {
+        release {
+            proguardFiles new File(otaPluginAndroidDir, "proguard-rules.pro")
+        }
+    }
+}
