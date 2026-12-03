@@ -1,0 +1,3 @@
+// Disable @nativescript/ios internal/main.m so CortexOtaMain.m provides main()
+// and selects the active OTA or embedded bundle before V8 initializes.
+NS_SWIFTUI_BOOT = 1

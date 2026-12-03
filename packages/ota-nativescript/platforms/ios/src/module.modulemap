@@ -1,0 +1,4 @@
+module CortexOta {
+    header "CortexOtaBootstrapper.h"
+    export *
+}
