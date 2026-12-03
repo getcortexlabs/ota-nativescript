@@ -3,6 +3,7 @@
 static NSString *const kCortexOtaRootDirName = @"com.getcortexlabs.ota";
 static NSString *const kCortexOtaStateFileName = @"state.json";
 static NSString *const kCortexOtaReleasesDirName = @"releases";
+static NSString *const kCortexOtaStagingDirName = @"staging";
 
 static NSDictionary<NSString *, id> *gCurrentBootInfo = nil;
 static NSMutableDictionary<NSString *, id> *gLoadedState = nil;
@@ -78,6 +79,39 @@ static NSMutableDictionary<NSString *, id> *gLoadedState = nil;
         stringByAppendingPathComponent:releaseId];
 }
 
++ (NSString *)getEmbeddedConfigJson {
+    NSDictionary *info = [[NSBundle mainBundle] infoDictionary];
+    id encoded = info[@"CortexOtaConfigBase64"];
+    if ([encoded isKindOfClass:[NSString class]] && [(NSString *)encoded length] > 0) {
+        NSData *decoded = [[NSData alloc] initWithBase64EncodedString:(NSString *)encoded options:0];
+        if (decoded != nil) {
+            NSString *str = [[NSString alloc] initWithData:decoded encoding:NSUTF8StringEncoding];
+            if (str != nil && str.length > 0) {
+                return str;
+            }
+        }
+    }
+    NSString *path = [[NSBundle mainBundle] pathForResource:@"CortexOtaConfig" ofType:@"json"];
+    if (path == nil) {
+        return @"";
+    }
+    NSString *content = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil];
+    return content ?: @"";
+}
+
++ (NSDictionary<NSString *, id> *)embeddedConfigDictionary {
+    NSString *raw = [self getEmbeddedConfigJson];
+    if (raw.length == 0) {
+        return nil;
+    }
+    NSData *data = [raw dataUsingEncoding:NSUTF8StringEncoding];
+    if (data == nil) {
+        return nil;
+    }
+    id parsed = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+    return [parsed isKindOfClass:[NSDictionary class]] ? (NSDictionary *)parsed : nil;
+}
+
 + (BOOL)isValidReleaseOnDisk:(NSString *)releaseId {
     if (![self isSafeReleaseId:releaseId]) {
         return NO;
@@ -123,15 +157,25 @@ static NSMutableDictionary<NSString *, id> *gLoadedState = nil;
 
 + (NSDictionary<NSString *, NSString *> *)currentBinaryIdentity {
     NSDictionary *info = [[NSBundle mainBundle] infoDictionary] ?: @{};
+    NSDictionary *embeddedCfg = [self embeddedConfigDictionary];
+
     NSString *binaryVersion = [info[@"CFBundleShortVersionString"] isKindOfClass:[NSString class]]
         ? info[@"CFBundleShortVersionString"]
         : @"0.0.0";
     NSString *targetBuild = [info[@"CFBundleVersion"] isKindOfClass:[NSString class]]
         ? info[@"CFBundleVersion"]
         : @"0";
-    NSString *runtimeContract = [info[@"CortexOtaRuntimeContract"] isKindOfClass:[NSString class]]
-        ? info[@"CortexOtaRuntimeContract"]
-        : @"unconfigured";
+
+    NSString *runtimeContract = nil;
+    if ([embeddedCfg[@"runtimeContract"] isKindOfClass:[NSString class]] &&
+        [(NSString *)embeddedCfg[@"runtimeContract"] length] > 0) {
+        runtimeContract = embeddedCfg[@"runtimeContract"];
+    } else if ([info[@"CortexOtaRuntimeContract"] isKindOfClass:[NSString class]] &&
+               [(NSString *)info[@"CortexOtaRuntimeContract"] length] > 0) {
+        runtimeContract = info[@"CortexOtaRuntimeContract"];
+    } else {
+        runtimeContract = @"unconfigured";
+    }
 
     return @{
         @"binaryVersion": binaryVersion,
@@ -140,14 +184,42 @@ static NSMutableDictionary<NSString *, id> *gLoadedState = nil;
     };
 }
 
++ (NSInteger)configuredMaxLaunchAttempts {
+    NSDictionary *embeddedCfg = [self embeddedConfigDictionary];
+    id val = embeddedCfg[@"maxLaunchAttempts"];
+    if ([val isKindOfClass:[NSNumber class]]) {
+        return MAX(1, [(NSNumber *)val integerValue]);
+    }
+    return 1;
+}
+
++ (void)cleanupPriorBinaryDirectories {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *root = [self otaRootPath];
+    NSArray<NSString *> *dirs = @[
+        [root stringByAppendingPathComponent:kCortexOtaReleasesDirName],
+        [root stringByAppendingPathComponent:kCortexOtaStagingDirName],
+    ];
+    for (NSString *dir in dirs) {
+        if ([fm fileExistsAtPath:dir]) {
+            NSError *err = nil;
+            [fm removeItemAtPath:dir error:&err];
+            if (err != nil) {
+                NSLog(@"[CortexOta] Failed to clean up %@ after binary upgrade: %@", dir, err);
+            }
+        }
+    }
+}
+
 + (NSMutableDictionary<NSString *, id> *)defaultStateForBinary:(NSDictionary<NSString *, NSString *> *)binary {
     return [@{
         @"schemaVersion": @1,
         @"binary": [binary mutableCopy],
         @"confirmedReleaseId": [NSNull null],
         @"stagedReleaseId": [NSNull null],
+        @"stagedRollbackToEmbedded": @NO,
         @"pendingLaunch": [NSNull null],
-        @"maxLaunchAttempts": @1,
+        @"maxLaunchAttempts": @([self configuredMaxLaunchAttempts]),
         @"lastDirectiveSeq": @0,
         @"failedReleaseIds": [NSMutableArray array],
         @"lastRecovery": [NSNull null],
@@ -155,7 +227,9 @@ static NSMutableDictionary<NSString *, id> *gLoadedState = nil;
 }
 
 + (NSMutableDictionary<NSString *, id> *)loadOrInitStateForBinary:(NSDictionary<NSString *, NSString *> *)binary
-                                                          changed:(BOOL *)didChange {
+                                                          changed:(BOOL *)didChange
+                                                   binaryUpgraded:(BOOL *)didUpgrade {
+    *didUpgrade = NO;
     NSString *path = [self stateFilePath];
     NSData *data = [NSData dataWithContentsOfFile:path];
     if (data == nil) {
@@ -189,6 +263,7 @@ static NSMutableDictionary<NSString *, id> *gLoadedState = nil;
         NSLog(@"[CortexOta] Store binary identity changed (%@/%@ -> %@/%@); resetting OTA baseline",
               storedBuild, storedContract, binary[@"targetBuild"], binary[@"runtimeContract"]);
         *didChange = YES;
+        *didUpgrade = YES;
         return [self defaultStateForBinary:binary];
     }
 
@@ -198,8 +273,11 @@ static NSMutableDictionary<NSString *, id> *gLoadedState = nil;
     }
     if (![state[@"maxLaunchAttempts"] isKindOfClass:[NSNumber class]] ||
         [(NSNumber *)state[@"maxLaunchAttempts"] integerValue] < 1) {
-        state[@"maxLaunchAttempts"] = @1;
+        state[@"maxLaunchAttempts"] = @([self configuredMaxLaunchAttempts]);
         *didChange = YES;
+    }
+    if (state[@"stagedRollbackToEmbedded"] == nil) {
+        state[@"stagedRollbackToEmbedded"] = @NO;
     }
 
     return state;
@@ -234,7 +312,13 @@ static NSMutableDictionary<NSString *, id> *gLoadedState = nil;
         NSDictionary<NSString *, NSString *> *binary = [self currentBinaryIdentity];
 
         BOOL stateChanged = NO;
-        NSMutableDictionary<NSString *, id> *state = [self loadOrInitStateForBinary:binary changed:&stateChanged];
+        BOOL binaryUpgraded = NO;
+        NSMutableDictionary<NSString *, id> *state =
+            [self loadOrInitStateForBinary:binary changed:&stateChanged binaryUpgraded:&binaryUpgraded];
+        if (binaryUpgraded) {
+            [self cleanupPriorBinaryDirectories];
+        }
+
         NSMutableArray<NSString *> *failedIds = (NSMutableArray<NSString *> *)state[@"failedReleaseIds"];
         NSInteger maxAttempts = MAX(1, [(NSNumber *)state[@"maxLaunchAttempts"] integerValue]);
 
@@ -244,103 +328,115 @@ static NSMutableDictionary<NSString *, id> *gLoadedState = nil;
         BOOL pendingConfirmation = NO;
         NSInteger launchAttempts = 0;
 
-        id rawPending = state[@"pendingLaunch"];
-        if ([rawPending isKindOfClass:[NSDictionary class]]) {
-            NSMutableDictionary *pending = [rawPending mutableCopy];
-            NSString *pendingId = [self stringOrNil:pending[@"releaseId"]];
-            NSInteger attempts = [pending[@"attempts"] isKindOfClass:[NSNumber class]]
-                ? [(NSNumber *)pending[@"attempts"] integerValue]
-                : maxAttempts;
+        BOOL rollbackToEmbedded = [state[@"stagedRollbackToEmbedded"] isKindOfClass:[NSNumber class]] &&
+            [(NSNumber *)state[@"stagedRollbackToEmbedded"] boolValue];
 
-            BOOL pendingValid = pendingId != nil && [self isValidReleaseOnDisk:pendingId];
-
-            if (!pendingValid || attempts >= maxAttempts) {
-                if (pendingId != nil && ![failedIds containsObject:pendingId]) {
-                    [failedIds addObject:pendingId];
-                }
-                if ([[self stringOrNil:state[@"stagedReleaseId"]] isEqualToString:pendingId]) {
-                    state[@"stagedReleaseId"] = [NSNull null];
-                }
-                state[@"pendingLaunch"] = [NSNull null];
-
-                NSString *confirmedId = [self stringOrNil:state[@"confirmedReleaseId"]];
-                if (confirmedId != nil && [self isValidReleaseOnDisk:confirmedId]) {
-                    selectedSource = @"ota";
-                    selectedReleaseId = confirmedId;
-                    selectedBaseDir = [self releaseBaseDirForId:confirmedId];
-                } else {
-                    state[@"confirmedReleaseId"] = [NSNull null];
-                    selectedSource = @"embedded";
-                    selectedReleaseId = nil;
-                    selectedBaseDir = embeddedBaseDir;
-                }
-
-                if (pendingId != nil) {
-                    state[@"lastRecovery"] = @{
-                        @"failedReleaseId": pendingId,
-                        @"recoveredTo": selectedSource,
-                        @"recoveredReleaseId": selectedReleaseId ?: [NSNull null],
-                        @"attempts": @(MAX(1, attempts)),
-                        @"recoveredAt": [self isoNowUtc],
-                    };
-                }
-                stateChanged = YES;
-                NSLog(@"[CortexOta] Recovered from unconfirmed release %@ (attempts=%ld) -> %@ (%@)",
-                      pendingId, (long)attempts, selectedSource, selectedReleaseId ?: @"embedded");
-            } else {
-                NSInteger nextAttempt = attempts + 1;
-                pending[@"attempts"] = @(nextAttempt);
-                pending[@"startedAt"] = [self isoNowUtc];
-                state[@"pendingLaunch"] = pending;
-                stateChanged = YES;
-
-                selectedSource = @"ota";
-                selectedReleaseId = pendingId;
-                selectedBaseDir = [self releaseBaseDirForId:pendingId];
-                pendingConfirmation = YES;
-                launchAttempts = nextAttempt;
-                NSLog(@"[CortexOta] Retrying pending candidate %@ (attempt %ld/%ld)",
-                      pendingId, (long)nextAttempt, (long)maxAttempts);
-            }
+        if (rollbackToEmbedded) {
+            state[@"stagedRollbackToEmbedded"] = @NO;
+            state[@"confirmedReleaseId"] = [NSNull null];
+            state[@"stagedReleaseId"] = [NSNull null];
+            state[@"pendingLaunch"] = [NSNull null];
+            stateChanged = YES;
+            NSLog(@"[CortexOta] Applying server-directed rollback to embedded bundle");
         } else {
-            NSString *stagedId = [self stringOrNil:state[@"stagedReleaseId"]];
-            NSString *confirmedId = [self stringOrNil:state[@"confirmedReleaseId"]];
+            id rawPending = state[@"pendingLaunch"];
+            if ([rawPending isKindOfClass:[NSDictionary class]]) {
+                NSMutableDictionary *pending = [rawPending mutableCopy];
+                NSString *pendingId = [self stringOrNil:pending[@"releaseId"]];
+                NSInteger attempts = [pending[@"attempts"] isKindOfClass:[NSNumber class]]
+                    ? [(NSNumber *)pending[@"attempts"] integerValue]
+                    : maxAttempts;
 
-            if (stagedId != nil && ![failedIds containsObject:stagedId] && [self isValidReleaseOnDisk:stagedId]) {
-                state[@"pendingLaunch"] = [@{
-                    @"releaseId": stagedId,
-                    @"attempts": @1,
-                    @"startedAt": [self isoNowUtc],
-                } mutableCopy];
-                stateChanged = YES;
+                BOOL pendingValid = pendingId != nil && [self isValidReleaseOnDisk:pendingId];
 
-                selectedSource = @"ota";
-                selectedReleaseId = stagedId;
-                selectedBaseDir = [self releaseBaseDirForId:stagedId];
-                pendingConfirmation = YES;
-                launchAttempts = 1;
-                NSLog(@"[CortexOta] Launching staged candidate %@ (attempt 1/%ld)",
-                      stagedId, (long)maxAttempts);
-            } else {
-                if (stagedId != nil) {
-                    state[@"stagedReleaseId"] = [NSNull null];
-                    stateChanged = YES;
-                }
+                if (!pendingValid || attempts >= maxAttempts) {
+                    if (pendingId != nil && ![failedIds containsObject:pendingId]) {
+                        [failedIds addObject:pendingId];
+                    }
+                    if ([[self stringOrNil:state[@"stagedReleaseId"]] isEqualToString:pendingId]) {
+                        state[@"stagedReleaseId"] = [NSNull null];
+                    }
+                    state[@"pendingLaunch"] = [NSNull null];
 
-                if (confirmedId != nil && [self isValidReleaseOnDisk:confirmedId]) {
-                    selectedSource = @"ota";
-                    selectedReleaseId = confirmedId;
-                    selectedBaseDir = [self releaseBaseDirForId:confirmedId];
-                    NSLog(@"[CortexOta] Launching confirmed release %@", confirmedId);
-                } else {
-                    if (confirmedId != nil) {
+                    NSString *confirmedId = [self stringOrNil:state[@"confirmedReleaseId"]];
+                    if (confirmedId != nil && [self isValidReleaseOnDisk:confirmedId]) {
+                        selectedSource = @"ota";
+                        selectedReleaseId = confirmedId;
+                        selectedBaseDir = [self releaseBaseDirForId:confirmedId];
+                    } else {
                         state[@"confirmedReleaseId"] = [NSNull null];
+                        selectedSource = @"embedded";
+                        selectedReleaseId = nil;
+                        selectedBaseDir = embeddedBaseDir;
+                    }
+
+                    if (pendingId != nil) {
+                        state[@"lastRecovery"] = @{
+                            @"failedReleaseId": pendingId,
+                            @"recoveredTo": selectedSource,
+                            @"recoveredReleaseId": selectedReleaseId ?: [NSNull null],
+                            @"attempts": @(MAX(1, attempts)),
+                            @"recoveredAt": [self isoNowUtc],
+                        };
+                    }
+                    stateChanged = YES;
+                    NSLog(@"[CortexOta] Recovered from unconfirmed release %@ (attempts=%ld) -> %@ (%@)",
+                          pendingId, (long)attempts, selectedSource, selectedReleaseId ?: @"embedded");
+                } else {
+                    NSInteger nextAttempt = attempts + 1;
+                    pending[@"attempts"] = @(nextAttempt);
+                    pending[@"startedAt"] = [self isoNowUtc];
+                    state[@"pendingLaunch"] = pending;
+                    stateChanged = YES;
+
+                    selectedSource = @"ota";
+                    selectedReleaseId = pendingId;
+                    selectedBaseDir = [self releaseBaseDirForId:pendingId];
+                    pendingConfirmation = YES;
+                    launchAttempts = nextAttempt;
+                    NSLog(@"[CortexOta] Retrying pending candidate %@ (attempt %ld/%ld)",
+                          pendingId, (long)nextAttempt, (long)maxAttempts);
+                }
+            } else {
+                NSString *stagedId = [self stringOrNil:state[@"stagedReleaseId"]];
+                NSString *confirmedId = [self stringOrNil:state[@"confirmedReleaseId"]];
+
+                if (stagedId != nil && ![failedIds containsObject:stagedId] && [self isValidReleaseOnDisk:stagedId]) {
+                    state[@"pendingLaunch"] = [@{
+                        @"releaseId": stagedId,
+                        @"attempts": @1,
+                        @"startedAt": [self isoNowUtc],
+                    } mutableCopy];
+                    stateChanged = YES;
+
+                    selectedSource = @"ota";
+                    selectedReleaseId = stagedId;
+                    selectedBaseDir = [self releaseBaseDirForId:stagedId];
+                    pendingConfirmation = YES;
+                    launchAttempts = 1;
+                    NSLog(@"[CortexOta] Launching staged candidate %@ (attempt 1/%ld)",
+                          stagedId, (long)maxAttempts);
+                } else {
+                    if (stagedId != nil) {
+                        state[@"stagedReleaseId"] = [NSNull null];
                         stateChanged = YES;
                     }
-                    selectedSource = @"embedded";
-                    selectedReleaseId = nil;
-                    selectedBaseDir = embeddedBaseDir;
-                    NSLog(@"[CortexOta] Launching embedded bundle");
+
+                    if (confirmedId != nil && [self isValidReleaseOnDisk:confirmedId]) {
+                        selectedSource = @"ota";
+                        selectedReleaseId = confirmedId;
+                        selectedBaseDir = [self releaseBaseDirForId:confirmedId];
+                        NSLog(@"[CortexOta] Launching confirmed release %@", confirmedId);
+                    } else {
+                        if (confirmedId != nil) {
+                            state[@"confirmedReleaseId"] = [NSNull null];
+                            stateChanged = YES;
+                        }
+                        selectedSource = @"embedded";
+                        selectedReleaseId = nil;
+                        selectedBaseDir = embeddedBaseDir;
+                        NSLog(@"[CortexOta] Launching embedded bundle");
+                    }
                 }
             }
         }
@@ -415,6 +511,123 @@ static NSMutableDictionary<NSString *, id> *gLoadedState = nil;
 
         return YES;
     }
+}
+
++ (NSString *)readStateJson {
+    @synchronized (self) {
+        NSString *raw = [NSString stringWithContentsOfFile:[self stateFilePath]
+                                                  encoding:NSUTF8StringEncoding
+                                                     error:nil];
+        return raw ?: @"";
+    }
+}
+
++ (BOOL)writeStateJsonAtomic:(NSString *)json {
+    @synchronized (self) {
+        NSData *data = [json dataUsingEncoding:NSUTF8StringEncoding];
+        if (data == nil) {
+            return NO;
+        }
+        id parsed = [NSJSONSerialization JSONObjectWithData:data
+                                                    options:NSJSONReadingMutableContainers
+                                                      error:nil];
+        if (![parsed isKindOfClass:[NSMutableDictionary class]]) {
+            return NO;
+        }
+        NSError *writeError = nil;
+        BOOL ok = [data writeToFile:[self stateFilePath] options:NSDataWritingAtomic error:&writeError];
+        if (ok) {
+            gLoadedState = (NSMutableDictionary<NSString *, id> *)parsed;
+        } else {
+            NSLog(@"[CortexOta] Failed to write state.json atomically: %@", writeError);
+        }
+        return ok;
+    }
+}
+
++ (NSString *)inspectDirectoryJson:(NSString *)dirPath {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSMutableArray<NSDictionary<NSString *, id> *> *entries = [NSMutableArray array];
+
+    BOOL isDir = NO;
+    if (![fm fileExistsAtPath:dirPath isDirectory:&isDir] || !isDir) {
+        return @"{\"files\":[]}";
+    }
+
+    NSDirectoryEnumerator<NSString *> *enumerator = [fm enumeratorAtPath:dirPath];
+    NSString *relPath = nil;
+    while ((relPath = [enumerator nextObject]) != nil) {
+        NSString *fullPath = [dirPath stringByAppendingPathComponent:relPath];
+        NSDictionary<NSFileAttributeKey, id> *attrs = [fm attributesOfItemAtPath:fullPath error:nil];
+        if (attrs == nil) {
+            continue;
+        }
+        NSString *fileType = attrs[NSFileType];
+        if ([fileType isEqualToString:NSFileTypeSymbolicLink]) {
+            [entries addObject:@{
+                @"path": relPath,
+                @"size": @0,
+                @"isSymlink": @YES,
+            }];
+            [enumerator skipDescendants];
+        } else if ([fileType isEqualToString:NSFileTypeRegular]) {
+            NSNumber *size = attrs[NSFileSize] ?: @0;
+            [entries addObject:@{
+                @"path": relPath,
+                @"size": size,
+                @"isSymlink": @NO,
+            }];
+        }
+    }
+
+    NSData *data = [NSJSONSerialization dataWithJSONObject:@{ @"files": entries } options:0 error:nil];
+    return data ? ([[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] ?: @"{\"files\":[]}") : @"{\"files\":[]}";
+}
+
++ (BOOL)moveDirectoryAtomic:(NSString *)srcPath to:(NSString *)dstPath {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *parent = [dstPath stringByDeletingLastPathComponent];
+    [fm createDirectoryAtPath:parent withIntermediateDirectories:YES attributes:nil error:nil];
+
+    if ([fm fileExistsAtPath:dstPath]) {
+        NSError *rmErr = nil;
+        [fm removeItemAtPath:dstPath error:&rmErr];
+        if (rmErr != nil) {
+            NSLog(@"[CortexOta] Failed to clear existing destination %@: %@", dstPath, rmErr);
+            return NO;
+        }
+    }
+
+    NSError *mvErr = nil;
+    BOOL moved = [fm moveItemAtPath:srcPath toPath:dstPath error:&mvErr];
+    if (!moved) {
+        NSLog(@"[CortexOta] Failed to move %@ -> %@: %@", srcPath, dstPath, mvErr);
+    }
+    return moved;
+}
+
++ (BOOL)removePath:(NSString *)path {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    if (![fm fileExistsAtPath:path]) {
+        return YES;
+    }
+    NSError *err = nil;
+    return [fm removeItemAtPath:path error:&err];
+}
+
++ (NSString *)listDirectoriesJson:(NSString *)dirPath {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    NSArray<NSString *> *items = [fm contentsOfDirectoryAtPath:dirPath error:nil];
+    for (NSString *name in items) {
+        NSString *full = [dirPath stringByAppendingPathComponent:name];
+        BOOL isDir = NO;
+        if ([fm fileExistsAtPath:full isDirectory:&isDir] && isDir) {
+            [names addObject:name];
+        }
+    }
+    NSData *data = [NSJSONSerialization dataWithJSONObject:names options:0 error:nil];
+    return data ? ([[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] ?: @"[]") : @"[]";
 }
 
 @end

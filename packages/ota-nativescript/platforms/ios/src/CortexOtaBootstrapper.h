@@ -8,6 +8,13 @@ NS_ASSUME_NONNULL_BEGIN
 + (NSString *)getBootInfoJson;
 + (BOOL)markReady;
 + (NSString *)otaRootPath;
++ (NSString *)getEmbeddedConfigJson;
++ (NSString *)readStateJson;
++ (BOOL)writeStateJsonAtomic:(NSString *)json;
++ (NSString *)inspectDirectoryJson:(NSString *)dirPath;
++ (BOOL)moveDirectoryAtomic:(NSString *)srcPath to:(NSString *)dstPath;
++ (BOOL)removePath:(NSString *)path;
++ (NSString *)listDirectoriesJson:(NSString *)dirPath;
 
 @end
 

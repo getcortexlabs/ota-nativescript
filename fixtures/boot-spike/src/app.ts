@@ -14,7 +14,43 @@ import {
   StackLayout,
   knownFolders,
 } from '@nativescript/core';
-import { getBootInfo, markReady } from '@getcortexlabs/ota-nativescript';
+import {
+  createNativeCryptoProvider,
+  createNativeStorageProvider,
+  encodeManifestSigningPayload,
+  getBootInfo,
+  getEmbeddedConfig,
+  updates,
+  type OtaLifecycleEvent,
+  type ReleaseManifest,
+} from '@getcortexlabs/ota-nativescript';
+
+// RFC 8032 golden vector from packages/protocol/test/vectors.json (test key ONLY).
+const GOLDEN_PUB_KEY_B64 = '11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=';
+const GOLDEN_MANIFEST: ReleaseManifest = {
+  protocolVersion: 1,
+  appId: 'com.getcortexlabs.example',
+  platform: 'ios',
+  targetBuild: '42',
+  runtimeContract: 'ios-rc-8f4e2a1b',
+  releaseId: 'ota-105',
+  entry: 'bundle.js',
+  createdAt: '2026-12-01T12:00:00Z',
+  files: [
+    {
+      path: 'assets/logo.png',
+      size: 2048,
+      sha256: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    },
+    {
+      path: 'bundle.js',
+      size: 65536,
+      sha256: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+    },
+  ],
+};
+const GOLDEN_SIG_B64 =
+  '71395PMcwbn4rxAjUpI+d1kPF+xZLkPtQ/AiL8T8Ylz4xP35bLDUUItWCt9YvM6L95fhBNj4/WDNEftlnrddDg==';
 
 function runWorkerCheck(): Promise<{ marker: string; echo: unknown }> {
   return new Promise((resolve, reject) => {
@@ -37,6 +73,14 @@ function runWorkerCheck(): Promise<{ marker: string; echo: unknown }> {
       reject(err);
     }
   });
+}
+
+function logNative(tag: string, msg: string): void {
+  console.log(`[${tag}] ${msg}`);
+  const g = globalThis as unknown as {
+    android?: { util?: { Log?: { i(t: string, m: string): number } } };
+  };
+  g.android?.util?.Log?.i(tag, msg);
 }
 
 Application.run({
@@ -68,15 +112,36 @@ Application.run({
 
         page.once('loaded', () => {
           void (async () => {
+            const events: OtaLifecycleEvent[] = [];
+            updates.onEvent((ev) => events.push(ev));
+
             const bootBeforeReady = getBootInfo();
             let lazyMarker = 'error';
             let workerResult: unknown = 'error';
             let assetInfo: Record<string, unknown> = {};
+            let embeddedConfigSummary: Record<string, unknown> | null = null;
+            let nativeCryptoCheck: Record<string, unknown> = {};
+            let releasesBeforeCheck: string[] = [];
+            let releasesAfterCheck: string[] = [];
+            let checkAndStageResult: unknown = null;
 
             try {
-              const mod = await import(
-                /* webpackChunkName: "ota-lazy" */ '../lazy/ota-lazy-chunk'
-              );
+              const cfg = getEmbeddedConfig();
+              if (cfg) {
+                embeddedConfigSummary = {
+                  appId: cfg.appId,
+                  endpoint: cfg.endpoint,
+                  channel: cfg.channel,
+                  runtimeContract: cfg.runtimeContract,
+                  keyIds: Object.keys(cfg.publicKeys),
+                };
+              }
+            } catch (err) {
+              embeddedConfigSummary = { error: String(err) };
+            }
+
+            try {
+              const mod = await import(/* webpackChunkName: "ota-lazy" */ '../lazy/ota-lazy-chunk');
               lazyMarker = mod.getLazyChunkMarker();
             } catch (err) {
               lazyMarker = `error:${String(err)}`;
@@ -97,153 +162,81 @@ Application.run({
                 badgeWidth: img?.width ?? 0,
                 badgeHeight: img?.height ?? 0,
               };
+
+              const nativeCrypto = createNativeCryptoProvider();
+              const validPayload = encodeManifestSigningPayload(GOLDEN_MANIFEST);
+              const tamperedPayload = new Uint8Array(validPayload);
+              tamperedPayload[tamperedPayload.length - 1] =
+                (tamperedPayload[tamperedPayload.length - 1] ?? 0) ^ 0xff;
+              const pkgHash = nativeCrypto.sha256File(`${appPath}/package.json`);
+
+              nativeCryptoCheck = {
+                goldenValid: nativeCrypto.verifyEd25519(
+                  GOLDEN_PUB_KEY_B64,
+                  GOLDEN_SIG_B64,
+                  validPayload,
+                ),
+                goldenTampered: nativeCrypto.verifyEd25519(
+                  GOLDEN_PUB_KEY_B64,
+                  GOLDEN_SIG_B64,
+                  tamperedPayload,
+                ),
+                pkgSha256Len: pkgHash.length,
+                pkgSha256Sample: pkgHash.slice(0, 12),
+              };
             } catch (err) {
-              assetInfo = { error: String(err) };
+              nativeCryptoCheck = { error: String(err) };
             }
 
-            const readyConfirmed = markReady();
+            const readyConfirmed = updates.markReady();
             const bootAfterReady = getBootInfo();
+
+            try {
+              const storage = createNativeStorageProvider();
+              const root = storage.getOtaRootPath();
+              releasesBeforeCheck = storage.listDirectories(`${root}/releases`);
+              checkAndStageResult = await updates.checkAndStage({ timeoutMs: 5000 });
+              releasesAfterCheck = storage.listDirectories(`${root}/releases`);
+            } catch (err) {
+              const e = err as { code?: string; message?: string };
+              checkAndStageResult = {
+                errorCode: e?.code ?? 'UNKNOWN',
+                message: e?.message ?? String(err),
+              };
+              try {
+                const storage = createNativeStorageProvider();
+                releasesAfterCheck = storage.listDirectories(
+                  `${storage.getOtaRootPath()}/releases`,
+                );
+              } catch {
+                // ignore
+              }
+            }
 
             const report = {
               variant: __OTA_SPIKE_VARIANT__,
               lazyMarker,
               workerResult,
               assetInfo,
+              embeddedConfigSummary,
+              nativeCryptoCheck,
               readyConfirmed,
               bootBeforeReady,
               bootAfterReady,
+              releasesBeforeCheck,
+              releasesAfterCheck,
+              checkAndStageResult,
+              eventTypes: events.map((e) => e.type),
             };
 
             const json = JSON.stringify(report);
             status.text = json;
-            console.log(`[OTA_SPIKE_REPORT] ${json}`);
+            logNative('OTA_SPIKE', `[OTA_SPIKE_REPORT] ${json}`);
 
             try {
-              const outFile = knownFolders.documents().getFile('ota-spike-report.json');
-              await outFile.writeText(json);
+              await knownFolders.documents().getFile('ota-spike-report.json').writeText(json);
             } catch (err) {
-              console.log(`[OTA_SPIKE_WRITE_ERR] ${String(err)}`);
-            }
-
-            // Android unrooted release-build test harness: mirror report to app-specific
-            // external files dir and process any test seed request into private filesDir/ota.
-            const g = globalThis as unknown as {
-              android?: {
-                util?: { Log?: { i(tag: string, msg: string): number } };
-              };
-              com?: {
-                getcortexlabs?: {
-                  ota?: {
-                    OtaBootstrapper?: { getOtaRootPath(): string };
-                  };
-                };
-              };
-              java?: {
-                io?: {
-                  File: new (path: string, child?: string) => {
-                    exists(): boolean;
-                    isDirectory(): boolean;
-                    mkdirs(): boolean;
-                    delete(): boolean;
-                    listFiles(): Array<{
-                      getName(): string;
-                      isDirectory(): boolean;
-                      getAbsolutePath(): string;
-                    }> | null;
-                    getAbsolutePath(): string;
-                  };
-                  FileInputStream: new (path: string) => {
-                    read(buf: unknown): number;
-                    close(): void;
-                  };
-                  FileOutputStream: new (path: string) => {
-                    write(buf: unknown, off: number, len: number): void;
-                    flush(): void;
-                    close(): void;
-                  };
-                };
-                lang?: {
-                  reflect?: { Array?: { newInstance(cls: unknown, len: number): unknown } };
-                  Byte?: { TYPE: unknown };
-                };
-              };
-            };
-
-            if (g.android?.util?.Log) {
-              g.android.util.Log.i('OTA_SPIKE', `[OTA_SPIKE_REPORT] ${json}`);
-              try {
-                const extDocs = knownFolders.externalDocuments();
-                await extDocs.getFile('ota-spike-report.json').writeText(json);
-
-                const reqPath = `${extDocs.path}/stage-request.json`;
-                const otaRoot = g.com?.getcortexlabs?.ota?.OtaBootstrapper?.getOtaRootPath();
-                if (otaRoot && g.java?.io && g.java.lang?.reflect?.Array && g.java.lang.Byte) {
-                  const jFile = new g.java.io.File(reqPath);
-                  if (jFile.exists()) {
-                    const reqFile = extDocs.getFile('stage-request.json');
-                    const reqText = (await reqFile.readText()).trim();
-                    if (reqText.length === 0) {
-                      jFile.delete();
-                      return;
-                    }
-                    const req = JSON.parse(reqText) as { releaseId: string };
-                    const copyTree = (srcPath: string, dstPath: string) => {
-                      const src = new g.java!.io!.File(srcPath);
-                      const dst = new g.java!.io!.File(dstPath);
-                      if (src.isDirectory()) {
-                        dst.mkdirs();
-                        const children = src.listFiles();
-                        if (children) {
-                          for (let i = 0; i < children.length; i += 1) {
-                            const child = children[i]!;
-                            copyTree(
-                              child.getAbsolutePath(),
-                              `${dstPath}/${child.getName()}`,
-                            );
-                          }
-                        }
-                      } else {
-                        const fis = new g.java!.io!.FileInputStream(srcPath);
-                        const fos = new g.java!.io!.FileOutputStream(dstPath);
-                        const buf = g.java!.lang!.reflect!.Array!.newInstance(
-                          g.java!.lang!.Byte!.TYPE,
-                          8192,
-                        );
-                        try {
-                          let n = fis.read(buf);
-                          while (n !== -1) {
-                            fos.write(buf, 0, n);
-                            n = fis.read(buf);
-                          }
-                          fos.flush();
-                        } finally {
-                          fis.close();
-                          fos.close();
-                        }
-                      }
-                    };
-
-                    const srcBundle = `${extDocs.path}/seed/${req.releaseId}/app`;
-                    const dstBundle = `${otaRoot}/releases/${req.releaseId}/app`;
-                    copyTree(srcBundle, dstBundle);
-
-                    const stateFile = knownFolders
-                      .documents()
-                      .getFolder('ota')
-                      .getFile('state.json');
-                    const state = JSON.parse(await stateFile.readText()) as Record<string, unknown>;
-                    state.stagedReleaseId = req.releaseId;
-                    await stateFile.writeText(JSON.stringify(state));
-                    jFile.delete();
-                    await extDocs
-                      .getFile('stage-done.json')
-                      .writeText(JSON.stringify({ staged: req.releaseId }));
-                    g.android.util.Log.i('OTA_SPIKE', `[OTA_SPIKE_STAGED] ${req.releaseId}`);
-                  }
-                }
-              } catch (err) {
-                g.android.util.Log.i('OTA_SPIKE', `[OTA_SPIKE_EXT_ERR] ${String(err)}`);
-              }
+              logNative('OTA_SPIKE', `[OTA_SPIKE_WRITE_ERR] ${String(err)}`);
             }
           })();
         });
