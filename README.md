@@ -43,7 +43,7 @@ Shipping JavaScript over the air in NativeScript breaks in three specific ways w
 
 The SDK stays independent of any specific UI library or hosting backend. It speaks a server-agnostic HTTP contract tested locally via a fixture server; [Orbit](https://github.com/getcortexlabs/orbit-docs) integration and Mavis CLI setup come separately once the on-device SDK holds on release builds.
 
-**Current status (M0 & M1 complete).** The signed manifest protocol (`@getcortexlabs/ota-protocol`), native iOS and Android bootstrappers, native Ed25519 + SHA-256 verification (Apple `CryptoKit` on iOS, Google Tink `Ed25519Verify` on Android), isolated background streaming downloader, atomic staging + storage GC, store binary upgrade precedence, public `updates` TypeScript SDK and NativeScript `after-prepare` config hook are all implemented and verified on real release builds (`@nativescript/ios` `9.1.1` on iOS 26.2 Simulator and `@nativescript/android` `9.1.3` on Android 16 / API 36 with R8 `minifyEnabled true`). M2 ([#11](https://github.com/getcortexlabs/ota-nativescript/issues/11)–[#12](https://github.com/getcortexlabs/ota-nativescript/issues/12)) adds per-platform runtime compatibility fingerprinting and `@getcortexlabs/ota-cli`. Follow progress in [#1](https://github.com/getcortexlabs/ota-nativescript/issues/1).
+**Current status (M0, M1 & M2 complete).** The signed manifest protocol (`@getcortexlabs/ota-protocol`), native iOS and Android bootstrappers, native Ed25519 + SHA-256 verification (Apple `CryptoKit` on iOS, Google Tink `Ed25519Verify` on Android), isolated background streaming downloader, atomic staging + storage GC, store binary upgrade precedence, public `updates` TypeScript SDK, `after-prepare` config hook, per-platform runtime compatibility fingerprinting, and `@getcortexlabs/ota-cli` (`keygen`, `fingerprint`, `pack`, `verify`, `serve`) are implemented and verified against real release builds (`@nativescript/ios` `9.1.1` on iOS 26.2 Simulator and `@nativescript/android` `9.1.3` on Android 16 / API 36 with R8 `minifyEnabled true`). M3 ([#13](https://github.com/getcortexlabs/ota-nativescript/issues/13)–[#14](https://github.com/getcortexlabs/ota-nativescript/issues/14)) runs the end-to-end validation suite on a reference NativeScript-Vue 3 app and finalizes operational documentation. Follow progress in [#1](https://github.com/getcortexlabs/ota-nativescript/issues/1).
 
 ## How it works
 
@@ -124,22 +124,50 @@ assertManifestCompatible(manifest, {
 
 Technical eligibility is separate from App Store and Google Play review rules. Interpreted JavaScript and updatable assets stay within the capabilities already compiled into the installed binary; native changes go through normal store releases.
 
-| Change                                                                                 | OTA eligible?                                                                                                        |
-| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Bug fixes in TypeScript/JavaScript logic or state handling                             | Yes, if compatible with existing native metadata and bindings                                                        |
-| Layout, style, copy and updatable asset changes (`~/...`)                              | Yes                                                                                                                  |
-| Adding or updating a native iOS/Android SDK, Pod, Gradle dependency or permission      | No — requires a new store binary                                                                                     |
-| Upgrading `@nativescript/ios`, `@nativescript/android` or native bootstrapper code     | No — requires a new store binary                                                                                     |
-| Calling a native API or registering a native subclass missing from build-time metadata | No — requires a new store binary (checked in M2, [#11](https://github.com/getcortexlabs/ota-nativescript/issues/11)) |
+| Change                                                                                 | OTA eligible?                                                                                                                                   |
+| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bug fixes in TypeScript/JavaScript logic or state handling                             | Yes, if compatible with existing native metadata and bindings                                                                                   |
+| Layout, style, copy and updatable asset changes (`~/...`)                              | Yes                                                                                                                                             |
+| Adding or updating a native iOS/Android SDK, Pod, Gradle dependency or permission      | No — requires a new store binary                                                                                                                |
+| Upgrading `@nativescript/ios`, `@nativescript/android` or native bootstrapper code     | No — requires a new store binary                                                                                                                |
+| Calling a native API or registering a native subclass missing from build-time metadata | No — requires a new store binary (checked by `ota-ns fingerprint` / `pack`, [#11](https://github.com/getcortexlabs/ota-nativescript/issues/11)) |
+
+## CLI workflow (`@getcortexlabs/ota-cli`)
+
+`@getcortexlabs/ota-cli` ships the `ota-ns` binary for key management, per-platform runtime compatibility fingerprinting, release packaging, offline verification and local fault-injection testing:
+
+```sh
+# 1. Generate an Ed25519 signing keypair outside the app source tree
+ota-ns keygen --key-id prod-2026 --out-dir ~/.ota-keys
+
+# 2. Record a store-binary compatibility baseline after building a release binary
+ota-ns fingerprint --platform ios --project . \
+  --write-baseline ./ota.baseline.ios.json --write-config
+
+# 3. Pack and sign a prepared Webpack 5 bundle (refuses automatically if native drift is detected)
+ota-ns pack --platform ios --project . --baseline ./ota.baseline.ios.json \
+  --release-id ota-105 --private-key ~/.ota-keys/prod-2026.private.pem \
+  --key-id prod-2026 --out ./dist-ota/ota-105
+
+# 4. Verify signature, inventory hashes and baseline compatibility offline in CI
+ota-ns verify --bundle ./dist-ota/ota-105 --config ./ota.config.json \
+  --baseline ./ota.baseline.ios.json
+
+# 5. Serve locally for device/simulator testing (supports fault modes via --mode)
+ota-ns serve --bundle ./dist-ota/ota-105 \
+  --private-key ~/.ota-keys/prod-2026.private.pem --key-id prod-2026 --port 18787
+```
+
+`ota-ns fingerprint` hashes five separate sections per platform: NativeScript runtime + native OTA bootstrapper code, resolved native plugins, normalized `App_Resources` config/permissions, generated platform metadata (`metadata-*.bin` on iOS, `assets/metadata/*.dat` on Android) and normalized static bindings (`sbg-bindings.txt` on Android plus JS-to-native class/protocol registrations). Pure JavaScript, CSS and asset edits keep the contract unchanged; adding a native plugin, permission, runtime bump or new native subclass exits with code `2` and prints the exact section diff.
 
 ## Packages
 
-| Package                                                          | Role                                                                                                                                                                               | Status                                                                                                                                                                    |
-| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`@getcortexlabs/ota-protocol`](./packages/protocol)             | Schemas, JCS canonical serialization, path safety, validators, `BootState`, lifecycle events and error codes                                                                       | Delivered (M0, [#3](https://github.com/getcortexlabs/ota-nativescript/issues/3))                                                                                          |
-| [`@getcortexlabs/ota-nativescript`](./packages/ota-nativescript) | Native iOS/Android boot selectors, `CryptoKit` / Tink Ed25519 + SHA-256 verification, streaming downloader, atomic staging + GC, `updates` SDK API and `after-prepare` config hook | Delivered (M0–M1, [#4](https://github.com/getcortexlabs/ota-nativescript/issues/4)–[#10](https://github.com/getcortexlabs/ota-nativescript/issues/10))                    |
-| [`@getcortexlabs/ota-cli`](./packages/ota-cli)                   | `keygen`, per-platform `fingerprint`, Webpack `pack`, offline `verify` and local fixture `serve`                                                                                   | Scaffolded; implementation in M2 ([#11](https://github.com/getcortexlabs/ota-nativescript/issues/11), [#12](https://github.com/getcortexlabs/ota-nativescript/issues/12)) |
-| [`fixtures/boot-spike`](./fixtures/boot-spike)                   | NativeScript 9.1 Webpack 5 release-build spike exercising dynamic chunks, `~/...` assets, web workers and top-level crash rollback                                                 | Passing on iOS 26.2 & Android 16 R8                                                                                                                                       |
+| Package                                                          | Role                                                                                                                                                                               | Status                                                                                                                                                 |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [`@getcortexlabs/ota-protocol`](./packages/protocol)             | Schemas, JCS canonical serialization, path safety, validators, `BootState`, lifecycle events and error codes                                                                       | Delivered (M0, [#3](https://github.com/getcortexlabs/ota-nativescript/issues/3))                                                                       |
+| [`@getcortexlabs/ota-nativescript`](./packages/ota-nativescript) | Native iOS/Android boot selectors, `CryptoKit` / Tink Ed25519 + SHA-256 verification, streaming downloader, atomic staging + GC, `updates` SDK API and `after-prepare` config hook | Delivered (M0–M1, [#4](https://github.com/getcortexlabs/ota-nativescript/issues/4)–[#10](https://github.com/getcortexlabs/ota-nativescript/issues/10)) |
+| [`@getcortexlabs/ota-cli`](./packages/ota-cli)                   | `keygen`, per-platform `fingerprint`, Webpack `pack`, offline `verify` and local fixture `serve` with 9 fault modes                                                                | Delivered (M2, [#11](https://github.com/getcortexlabs/ota-nativescript/issues/11)–[#12](https://github.com/getcortexlabs/ota-nativescript/issues/12))  |
+| [`fixtures/boot-spike`](./fixtures/boot-spike)                   | NativeScript 9.1 Webpack 5 release-build spike exercising dynamic chunks, `~/...` assets, web workers and top-level crash rollback                                                 | Passing on iOS 26.2 & Android 16 R8                                                                                                                    |
 
 ## Platform support
 

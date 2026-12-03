@@ -1,0 +1,472 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  OTA_ERROR_CODES,
+  OtaError,
+  encodeDirectiveSigningPayload,
+  encodeManifestSigningPayload,
+  validateSignedDirective,
+  validateSignedManifest,
+  validateUpdateCheckResponse,
+} from '@getcortexlabs/ota-protocol';
+import {
+  createFixtureRequestHandler,
+  generateEd25519Keypair,
+  loadEd25519PublicKey,
+  packOtaBundle,
+  verifyPackedBundle,
+} from '../src/index.js';
+import { runCli } from '../src/cli.js';
+
+function write(filePath: string, content: string | Buffer): void {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, content);
+}
+
+function makeFakeProject(root: string): { bundleDir: string } {
+  write(
+    path.join(root, 'package.json'),
+    JSON.stringify({
+      name: 'cli-test-app',
+      dependencies: { '@nativescript/core': '9.1.4' },
+      devDependencies: { '@nativescript/ios': '9.1.1' },
+    }),
+  );
+  write(
+    path.join(root, 'node_modules/@nativescript/ios/package.json'),
+    JSON.stringify({ name: '@nativescript/ios', version: '9.1.1' }),
+  );
+  write(
+    path.join(root, 'node_modules/@nativescript/core/package.json'),
+    JSON.stringify({ name: '@nativescript/core', version: '9.1.4' }),
+  );
+  write(
+    path.join(root, 'App_Resources/iOS/Info.plist'),
+    `<plist><dict><key>CFBundleShortVersionString</key><string>1.0.0</string><key>CFBundleVersion</key><string>7</string></dict></plist>`,
+  );
+
+  const bundleDir = path.join(root, 'platforms/ios/clitestapp/app');
+  write(path.join(bundleDir, 'package.json'), '{"main":"bundle"}\n');
+  write(path.join(bundleDir, 'bundle.mjs'), 'export const msg = "hello v2";\n');
+  write(path.join(bundleDir, 'ota-lazy.mjs'), 'export const lazy = 2;\n');
+  write(path.join(bundleDir, 'assets/badge.png'), Buffer.from('PNG_32X32'));
+  return { bundleDir };
+}
+
+describe('CLI keygen, pack, verify and local fixture server (#12)', () => {
+  const tempDirs: string[] = [];
+
+  afterEach(() => {
+    for (const dir of tempDirs.splice(0)) {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses writing private keys inside app source directories by default', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ota-keygen-'));
+    tempDirs.push(root);
+
+    expect(() =>
+      generateEd25519Keypair({
+        keyId: 'k1',
+        outDir: path.join(root, 'src', 'keys'),
+      }),
+    ).toThrow(/Refusing to write private signing key inside app source path/);
+  });
+
+  it('runs keygen -> fingerprint -> pack -> verify end-to-end and rejects native drift by default', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ota-e2e-'));
+    const keysDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ota-keys-'));
+    const outDir = path.join(root, 'dist-ota/ota-105');
+    tempDirs.push(root, keysDir);
+
+    makeFakeProject(root);
+
+    const logs: string[] = [];
+    const errs: string[] = [];
+    const io = {
+      stdout: (s: string) => logs.push(s),
+      stderr: (s: string) => errs.push(s),
+    };
+
+    // 1. keygen
+    expect(
+      await runCli(['keygen', '--key-id', 'prod-2026', '--out-dir', keysDir, '--json'], io),
+    ).toBe(0);
+    const keyInfo = JSON.parse(logs.pop()!) as {
+      keyId: string;
+      privateKeyPath: string;
+      publicKeyRawBase64: string;
+    };
+    expect(fs.existsSync(keyInfo.privateKeyPath)).toBe(true);
+
+    write(
+      path.join(root, 'ota.config.json'),
+      JSON.stringify({
+        appId: 'com.getcortexlabs.clitest',
+        endpoint: 'https://updates.example.com/check',
+        channel: 'production',
+        publicKeys: { [keyInfo.keyId]: keyInfo.publicKeyRawBase64 },
+        platforms: { ios: { runtimeContract: 'placeholder' } },
+      }),
+    );
+
+    // 2. fingerprint --write-baseline --write-config
+    const baselinePath = path.join(root, 'ota.baseline.ios.json');
+    expect(
+      await runCli(
+        [
+          'fingerprint',
+          '--platform',
+          'ios',
+          '--project',
+          root,
+          '--write-baseline',
+          baselinePath,
+          '--write-config',
+        ],
+        io,
+      ),
+    ).toBe(0);
+    const updatedCfg = JSON.parse(fs.readFileSync(path.join(root, 'ota.config.json'), 'utf8'));
+    const baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf8'));
+    expect(updatedCfg.platforms.ios.runtimeContract).toBe(baseline.runtimeContract);
+
+    // 2b. fingerprint --baseline returns exit code 0 when compatible
+    expect(
+      await runCli(
+        ['fingerprint', '--platform', 'ios', '--project', root, '--baseline', baselinePath],
+        io,
+      ),
+    ).toBe(0);
+    expect(logs.pop()).toContain('Compatible:');
+
+    // 3. pack (compatible -> succeeds)
+    expect(
+      await runCli(
+        [
+          'pack',
+          '--platform',
+          'ios',
+          '--project',
+          root,
+          '--baseline',
+          baselinePath,
+          '--release-id',
+          'ota-105',
+          '--private-key',
+          keyInfo.privateKeyPath,
+          '--key-id',
+          keyInfo.keyId,
+          '--out',
+          outDir,
+        ],
+        io,
+      ),
+    ).toBe(0);
+
+    // 4. verify via --config AND via --public-key + --baseline
+    expect(
+      await runCli(
+        [
+          'verify',
+          '--bundle',
+          outDir,
+          '--config',
+          path.join(root, 'ota.config.json'),
+          '--baseline',
+          baselinePath,
+        ],
+        io,
+      ),
+    ).toBe(0);
+
+    // 5. Mutate a native permission -> fingerprint --baseline returns exit code 2, and pack MUST refuse by default
+    write(
+      path.join(root, 'App_Resources/iOS/Info.plist'),
+      `<plist><dict><key>CFBundleShortVersionString</key><string>1.0.0</string><key>CFBundleVersion</key><string>7</string><key>NSLocationWhenInUseUsageDescription</key><string>Loc</string></dict></plist>`,
+    );
+    logs.length = 0;
+    expect(
+      await runCli(
+        ['fingerprint', '--platform', 'ios', '--project', root, '--baseline', baselinePath],
+        io,
+      ),
+    ).toBe(2);
+    expect(logs.join('\n')).toContain('Native drift detected');
+    expect(logs.join('\n')).toContain('[nativeConfigAndResources]');
+
+    errs.length = 0;
+    expect(
+      await runCli(
+        [
+          'pack',
+          '--platform',
+          'ios',
+          '--project',
+          root,
+          '--baseline',
+          baselinePath,
+          '--release-id',
+          'ota-106',
+          '--private-key',
+          keyInfo.privateKeyPath,
+          '--key-id',
+          keyInfo.keyId,
+          '--out',
+          path.join(root, 'dist-ota/ota-106'),
+        ],
+        io,
+      ),
+    ).toBe(1);
+    expect(errs.join('\n')).toContain('Native drift detected');
+    expect(errs.join('\n')).toContain('[nativeConfigAndResources]');
+  });
+
+  it('rejects missing entry files, compiled binary resources, and tampered packed bundles', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ota-pack-guard-'));
+    const keysDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ota-keys-guard-'));
+    tempDirs.push(root, keysDir);
+
+    const kp = generateEd25519Keypair({ keyId: 'k1', outDir: keysDir });
+    const { bundleDir } = makeFakeProject(root);
+
+    // Compiled .so / .dex inside bundle -> refused
+    write(path.join(bundleDir, 'libnative.so'), Buffer.from('ELF'));
+    try {
+      packOtaBundle({
+        platform: 'ios',
+        releaseId: 'ota-bad-bin',
+        privateKeyPath: kp.privateKeyPath,
+        keyId: kp.keyId,
+        bundleDir,
+        outDir: path.join(root, 'out-bad'),
+        appId: 'com.example.app',
+        targetBuild: '7',
+        runtimeContract: 'ios-rc-1',
+      });
+      expect.unreachable('Should refuse .so inside OTA bundle');
+    } catch (err) {
+      expect(err).toBeInstanceOf(OtaError);
+      expect((err as OtaError).code).toBe(OTA_ERROR_CODES.MANIFEST_INVALID);
+    }
+    fs.rmSync(path.join(bundleDir, 'libnative.so'));
+
+    // Missing entry file -> refused
+    fs.rmSync(path.join(bundleDir, 'bundle.mjs'));
+    try {
+      packOtaBundle({
+        platform: 'ios',
+        releaseId: 'ota-missing-entry',
+        privateKeyPath: kp.privateKeyPath,
+        keyId: kp.keyId,
+        bundleDir,
+        outDir: path.join(root, 'out-missing'),
+        appId: 'com.example.app',
+        targetBuild: '7',
+        runtimeContract: 'ios-rc-1',
+      });
+      expect.unreachable('Should refuse missing entry file');
+    } catch (err) {
+      expect(err).toBeInstanceOf(OtaError);
+      expect((err as OtaError).code).toBe(OTA_ERROR_CODES.MISSING_FILE);
+    }
+
+    // Restore valid bundle, pack it, then tamper a file -> verify catches HASH_MISMATCH
+    write(path.join(bundleDir, 'bundle.mjs'), 'export const msg = "ok";\n');
+    const packed = packOtaBundle({
+      platform: 'ios',
+      releaseId: 'ota-good',
+      privateKeyPath: kp.privateKeyPath,
+      keyId: kp.keyId,
+      bundleDir,
+      outDir: path.join(root, 'out-good'),
+      appId: 'com.example.app',
+      targetBuild: '7',
+      runtimeContract: 'ios-rc-1',
+    });
+
+    expect(
+      verifyPackedBundle({
+        bundleDir: packed.outDir,
+        publicKey: kp.publicKeyRawBase64,
+      }).valid,
+    ).toBe(true);
+
+    write(path.join(packed.filesDir, 'bundle.mjs'), 'export const msg = "XX";\n');
+    expect(() =>
+      verifyPackedBundle({
+        bundleDir: packed.outDir,
+        publicKey: kp.publicKeyRawBase64,
+      }),
+    ).toThrowError(OtaError);
+  });
+
+  it('serves normal updates, rollbacks, events and every fault injection mode in createFixtureRequestHandler', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ota-serve-'));
+    const keysDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ota-keys-serve-'));
+    tempDirs.push(root, keysDir);
+
+    const kp = generateEd25519Keypair({ keyId: 'k1', outDir: keysDir });
+    const pubKey = loadEd25519PublicKey(kp.publicKeyRawBase64);
+    const { bundleDir } = makeFakeProject(root);
+    const packed = packOtaBundle({
+      platform: 'ios',
+      releaseId: 'ota-300',
+      privateKeyPath: kp.privateKeyPath,
+      keyId: kp.keyId,
+      bundleDir,
+      outDir: path.join(root, 'packed'),
+      appId: 'com.example.app',
+      targetBuild: '7',
+      runtimeContract: 'ios-rc-1',
+    });
+
+    const handler = createFixtureRequestHandler({
+      bundleDir: packed.outDir,
+      privateKeyPath: kp.privateKeyPath,
+      keyId: kp.keyId,
+      mode: 'update',
+      directiveSeq: 4,
+    });
+
+    const checkBody = JSON.stringify({
+      protocolVersion: 1,
+      appId: 'com.example.app',
+      platform: 'ios',
+      binaryVersion: '1.0.0',
+      targetBuild: '7',
+      runtimeContract: 'ios-rc-1',
+      channel: 'staging',
+      currentReleaseId: null,
+      currentDirectiveSeq: 0,
+    });
+
+    // 1. update mode: valid signed directive + valid manifest + intact file
+    const checkRes = handler.handleRequest({ method: 'POST', url: '/check', bodyText: checkBody });
+    expect(checkRes.status).toBe(200);
+    const parsedCheck = validateUpdateCheckResponse(JSON.parse(checkRes.body.toString('utf8')));
+    expect(parsedCheck.status).toBe('directive');
+    if (parsedCheck.status === 'directive') {
+      const ok = crypto.verify(
+        null,
+        encodeDirectiveSigningPayload(parsedCheck.signedDirective.directive),
+        pubKey,
+        Buffer.from(parsedCheck.signedDirective.signature.signature, 'base64'),
+      );
+      expect(ok).toBe(true);
+    }
+
+    const manRes = handler.handleRequest({ method: 'GET', url: '/manifest.json' });
+    const parsedMan = validateSignedManifest(JSON.parse(manRes.body.toString('utf8')));
+    expect(
+      crypto.verify(
+        null,
+        encodeManifestSigningPayload(parsedMan.manifest),
+        pubKey,
+        Buffer.from(parsedMan.signature.signature, 'base64'),
+      ),
+    ).toBe(true);
+
+    // 2. none mode
+    handler.setMode('none');
+    const noneRes = JSON.parse(
+      handler
+        .handleRequest({ method: 'POST', url: '/check', bodyText: checkBody })
+        .body.toString('utf8'),
+    );
+    expect(noneRes.status).toBe('none');
+
+    // 3. rollback-embedded mode
+    handler.setMode('rollback-embedded');
+    handler.setDirectiveSeq(5);
+    const rbCheck = validateUpdateCheckResponse(
+      JSON.parse(
+        handler
+          .handleRequest({ method: 'POST', url: '/check', bodyText: checkBody })
+          .body.toString('utf8'),
+      ),
+    );
+    expect(rbCheck.status).toBe('directive');
+    if (rbCheck.status === 'directive') {
+      expect(rbCheck.signedDirective.directive.action).toBe('rollback_to_embedded');
+      expect(rbCheck.signedDirective.directive.directiveSeq).toBe(5);
+    }
+
+    // 4. bad-directive-sig & bad-manifest-sig modes
+    handler.setMode('bad-directive-sig');
+    const badDirRes = validateSignedDirective(
+      JSON.parse(
+        handler
+          .handleRequest({ method: 'POST', url: '/check', bodyText: checkBody })
+          .body.toString('utf8'),
+      ).signedDirective,
+    );
+    expect(
+      crypto.verify(
+        null,
+        encodeDirectiveSigningPayload(badDirRes.directive),
+        pubKey,
+        Buffer.from(badDirRes.signature.signature, 'base64'),
+      ),
+    ).toBe(false);
+
+    handler.setMode('bad-manifest-sig');
+    const badManRes = validateSignedManifest(
+      JSON.parse(
+        handler.handleRequest({ method: 'GET', url: '/manifest.json' }).body.toString('utf8'),
+      ),
+    );
+    expect(
+      crypto.verify(
+        null,
+        encodeManifestSigningPayload(badManRes.manifest),
+        pubKey,
+        Buffer.from(badManRes.signature.signature, 'base64'),
+      ),
+    ).toBe(false);
+
+    // 5. tampered-file & drop-mid-download modes
+    handler.setMode('tampered-file');
+    const tamperedFile = handler.handleRequest({ method: 'GET', url: '/files/bundle.mjs' });
+    expect(tamperedFile.body.toString('utf8')).not.toBe('export const msg = "hello v2";\n');
+
+    handler.setMode('drop-mid-download');
+    const dropped = handler.handleRequest({ method: 'GET', url: '/files/bundle.mjs' });
+    expect(dropped.destroyAfterBytes).toBeGreaterThan(0);
+    expect(dropped.destroyAfterBytes!).toBeLessThan(dropped.body.length);
+
+    // 6. wrong-contract & wrong-build modes
+    handler.setMode('wrong-contract');
+    const wrongContract = JSON.parse(
+      handler
+        .handleRequest({ method: 'POST', url: '/check', bodyText: checkBody })
+        .body.toString('utf8'),
+    );
+    expect(wrongContract.signedDirective.directive.runtimeContract).toBe('ios-rc-1-mismatch');
+
+    handler.setMode('wrong-build');
+    const wrongBuild = JSON.parse(
+      handler
+        .handleRequest({ method: 'POST', url: '/check', bodyText: checkBody })
+        .body.toString('utf8'),
+    );
+    expect(wrongBuild.signedDirective.directive.targetBuild).toBe('7-mismatch');
+
+    // 7. Path traversal rejected + events recorded
+    expect(handler.handleRequest({ method: 'GET', url: '/files/..%2Fmanifest.json' }).status).toBe(
+      400,
+    );
+    expect(
+      handler.handleRequest({
+        method: 'POST',
+        url: '/events',
+        bodyText: JSON.stringify({ type: 'staged' }),
+      }).status,
+    ).toBe(204);
+    expect(handler.receivedEvents).toHaveLength(1);
+  });
+});

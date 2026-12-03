@@ -6,15 +6,17 @@
 
 | Axis                  | Supported in v0.1                                                                              | Status                                |
 | --------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------- |
-| Platforms             | iOS and Android release builds                                                                 | Proven through M1 (#4–#10)            |
-| NativeScript Core     | `@nativescript/core` 9.1.4                                                                     | Proven in M0–M1 release builds        |
-| iOS Runtime           | `@nativescript/ios` 9.1.1 (Xcode 27.2, iOS 26.2 Simulator release)                             | Proven in #4, #7, #9, #10             |
-| Android Runtime       | `@nativescript/android` 9.1.3 (Android 16 / API 36, R8 `minifyEnabled true` release)           | Proven in #5, #7, #9, #10             |
-| Bundler               | Webpack 5 (`@nativescript/webpack` 5.0.43) production `.mjs` output                            | Proven in M0–M1 release builds        |
+| Platforms             | iOS and Android release builds                                                                 | Proven through M2 (#4–#12)            |
+| NativeScript Core     | `@nativescript/core` 9.1.4                                                                     | Proven in M0–M2 release builds        |
+| iOS Runtime           | `@nativescript/ios` 9.1.1 (Xcode 27.2, iOS 26.2 Simulator release)                             | Proven in #4, #7, #9, #10, #11, #12   |
+| Android Runtime       | `@nativescript/android` 9.1.3 (Android 16 / API 36, R8 `minifyEnabled true` release)           | Proven in #5, #7, #9, #10, #11, #12   |
+| Bundler               | Webpack 5 (`@nativescript/webpack` 5.0.43) production `.mjs` output                            | Proven in M0–M2 release builds        |
 | Cryptography          | Ed25519 + streaming SHA-256 (`CryptoKit` on iOS; Google Tink `1.15.0` on Android API 24+)      | Proven against RFC 8032 vectors in #7 |
 | Activation model      | Background streaming download, verification, atomic staging, activation on next cold launch    | Proven over HTTP in #8, #10           |
 | Local recovery        | Last confirmed OTA release and original embedded bundle, offline                               | Proven in #4, #5, #6                  |
 | Store binary upgrades | Higher build code or changed runtime contract resets OTA baseline and cleans up prior releases | Proven on iOS & Android in #9         |
+| Compatibility gate    | Per-platform runtime contract fingerprinting across runtime, plugins, config, metadata and SBG | Proven on iOS & Android builds in #11 |
+| Release CLI           | `ota-ns` (`keygen`, `fingerprint`, `pack`, `verify`, `serve` with 9 fault-injection modes)     | Proven on iOS & Android builds in #12 |
 | Reference consumer    | NativeScript-Vue 3 (+ Mavis) release app                                                       | Scheduled in M3 (#13)                 |
 
 ## Native integration hooks verified in M0–M1
