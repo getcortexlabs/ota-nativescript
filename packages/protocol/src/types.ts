@@ -48,6 +48,10 @@ export interface UpdateCheckRequest {
   currentReleaseId: string | null;
   currentDirectiveSeq?: number;
   installId?: string;
+  /** Client observation time; optional for older clients. */
+  timestamp?: string;
+  confirmedReleaseId?: string | null;
+  stagedReleaseId?: string | null;
 }
 
 export interface BaseDirective {
@@ -143,6 +147,8 @@ export type OtaLifecycleEventType =
   | 'recovered_fallback';
 
 interface BaseLifecycleEvent {
+  /** App-scoped pseudonymous installation ID, supplied by the integrator. */
+  installId?: string;
   protocolVersion: ProtocolVersion;
   timestamp: string;
   appId: string;
@@ -185,6 +191,7 @@ export interface StartupConfirmedEvent extends BaseLifecycleEvent {
 }
 
 export interface RecoveredFallbackEvent extends BaseLifecycleEvent {
+  recoveredAt?: string;
   type: 'recovered_fallback';
   failedReleaseId: string;
   recoveredTo: BootSource;

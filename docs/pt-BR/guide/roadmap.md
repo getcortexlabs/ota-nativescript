@@ -14,5 +14,5 @@ Todos os quatro marcos da v0.1 (**M0** a **M3**) estão concluídos e validados 
 
 ## Próximas integrações de ecossistema
 
-- <StatusBadge status="beta" label="Beta" /> **Orbit control plane (`getcortexlabs/orbit#698`)** — canais gerenciados, rollouts percentuais graduais, diretivas com `directiveSeq` monotônico e métricas de telemetria (`POST /events`) sobre `@getcortexlabs/ota-protocol`.
-- <StatusBadge status="beta" label="Beta" /> **CLI da Mavis (`getcortexlabs/mavis-ui#493`)** — comandos guiados `init` / `publish` encapsulando `ota-ns keygen`, `fingerprint`, `pack`, `verify` e upload direto para o Orbit.
+- <StatusBadge status="beta" label="Beta" /> **Otto Console** — workspaces, equipe, canais, publicação imutável, rollouts graduais, diagnóstico de entrega, fingerprints nativos, relatos e instalações observadas. Proteção opcional e limpeza com carência ficam nas configurações do app. A validação do domínio e SMTP depende da configuração da hospedagem. Veja [Operando o Otto](./otto).
+- <StatusBadge status="beta" label="Beta" /> **CLI da Mavis (`getcortexlabs/mavis-ui#493`)** — comandos guiados `init` / `publish` encapsulando `ota-ns keygen`, `fingerprint`, `pack`, `verify` e upload direto para o Otto.

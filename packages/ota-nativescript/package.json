@@ -4,7 +4,7 @@
   "description": "Over-the-air (OTA) update SDK for NativeScript with signed bundles, runtime compatibility checks, and offline startup rollback.",
   "license": "MIT",
   "author": "Rafael Augusto <rafael@getcortexlabs.com>",
-  "homepage": "https://ota-ns.getcortexlabs.com/",
+  "homepage": "https://otto.getcortexlabs.com/docs/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/getcortexlabs/ota-nativescript.git",

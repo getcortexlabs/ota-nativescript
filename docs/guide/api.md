@@ -82,7 +82,7 @@ Removes any release directories in `releases/` not referenced by active, `confir
 
 ### `updates.onEvent(listener): () => void`
 
-Subscribes to structured `OtaLifecycleEvent` updates (`check_started`, `download_progress`, `staged`, `boot_confirmed`, `recovery_triggered`, `error`) and returns an unsubscribe function.
+Subscribes to structured `OtaLifecycleEvent` updates (`download_completed`, `validation_failed`, `staged`, `startup_confirmed`, `recovered_fallback`) and returns an unsubscribe function.
 
 ## Error codes (`OTA_ERROR_CODES`)
 
@@ -91,3 +91,11 @@ All verification, compatibility, download and staging failures throw `OtaError` 
 - **Crypto & protocol:** `SIGNATURE_INVALID`, `KEY_NOT_FOUND`, `MANIFEST_INVALID`, `DIRECTIVE_INVALID`, `DIRECTIVE_RELEASE_MISMATCH`, `REPLAY_DETECTED`, `INSECURE_URL`
 - **Compatibility:** `PLATFORM_MISMATCH`, `APP_ID_MISMATCH`, `TARGET_BUILD_MISMATCH`, `RUNTIME_CONTRACT_MISMATCH`, `PROTOCOL_VERSION_UNSUPPORTED`
 - **Integrity & staging:** `HASH_MISMATCH`, `SIZE_MISMATCH`, `MISSING_FILE`, `UNEXPECTED_FILE`, `UNSAFE_PATH`, `BUNDLE_TOO_LARGE`, `DOWNLOAD_FAILED`, `STORAGE_IO_ERROR`, `RELEASE_BLOCKLISTED`
+
+## Installation references and remote reports
+
+Create one `createOtaUpdates({ installId })` instance with a random app-scoped UUID persisted across launches, and use that instance for `markReady()` and checks. [Operating Otto](./otto#observed-installations) includes a NativeScript persistence example. The default singleton does not invent an installation identity.
+
+The optional ID accompanies checks and lifecycle reports. Checks also report a timestamp and nullable confirmed/prepared release IDs. `recovered_fallback.recoveredAt` preserves the native recovery time, while its `timestamp` is the report time. Telemetry failure never blocks offline startup confirmation or recovery. A new SDK build is required for these optional observation fields; legacy reports stay valid and anonymous when no ID is supplied.
+
+`download_completed` includes downloaded/reused bytes, file counts and staging duration. `validation_failed` carries a stable error code. `staged` identifies the prepared release/directive. `startup_confirmed` reports the actual boot source and release. `recovered_fallback` identifies the failed release and fallback destination. Download progress is the `onProgress` callback, not a separate lifecycle event.

@@ -4,7 +4,7 @@
   "description": "Signed manifest schema, update check contract, canonical serialization, and error codes for ota-nativescript.",
   "license": "MIT",
   "author": "Rafael Augusto <rafael@getcortexlabs.com>",
-  "homepage": "https://ota-ns.getcortexlabs.com/guide/protocol",
+  "homepage": "https://otto.getcortexlabs.com/docs/guide/protocol",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/getcortexlabs/ota-nativescript.git",

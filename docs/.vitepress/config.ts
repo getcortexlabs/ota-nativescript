@@ -13,8 +13,8 @@ export default defineConfig({
     ['link', { rel: 'icon', type: 'image/png', sizes: '192x192', href: '/favicon-192.png' }],
     ['link', { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png' }],
     ['meta', { name: 'theme-color', content: '#0c100f' }],
-    ['meta', { property: 'og:image', content: 'https://ota-ns.getcortexlabs.com/logo.png' }],
-    ['meta', { name: 'twitter:image', content: 'https://ota-ns.getcortexlabs.com/logo.png' }],
+    ['meta', { property: 'og:image', content: 'https://otto.getcortexlabs.com/docs/logo.png' }],
+    ['meta', { name: 'twitter:image', content: 'https://otto.getcortexlabs.com/docs/logo.png' }],
   ],
   themeConfig: {
     logo: {

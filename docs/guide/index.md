@@ -20,7 +20,7 @@ Treating OTA updates in NativeScript as a JavaScript file copy breaks in three c
 
 ## Server-agnostic by design
 
-The on-device SDK speaks an explicit, signed HTTP contract (`POST /check`, signed `manifest.json`, immutable file URLs, optional `POST /events`). You can host releases on static object storage + any backend, test locally with `ota-ns serve`, or connect Orbit once the hosted control plane lands.
+The on-device SDK speaks an explicit, signed HTTP contract (`POST /check`, signed `manifest.json`, immutable file URLs, optional `POST /events`). You can host releases on static object storage + any backend, test locally with `ota-ns serve`, or connect Otto for workspaces, channels, signed delivery directives and the Console. See [Operating Otto](./otto).
 
 ## What can ship over the air
 

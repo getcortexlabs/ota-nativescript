@@ -228,11 +228,14 @@ describe('staging manager, HttpUpdateClient, GC and public SDK API (#8, #10)', (
     }
   });
 
-  it('sends a cold-launch receipt even when markReady precedes the first check', async () => {
-    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
+  it('sends an identified cold-launch receipt even when markReady precedes the first check', async () => {
+    const fetchMock = vi.fn(
+      async (_url: unknown, _init?: RequestInit) => new Response(null, { status: 204 }),
+    );
     vi.stubGlobal('fetch', fetchMock);
     const sdk = createOtaUpdates({
       platform: 'ios',
+      installId: 'app-scoped-random-reference',
       config: {
         appId: 'com.example.desk',
         endpoint: 'https://updates.example.com/check',
@@ -263,6 +266,10 @@ describe('staging manager, HttpUpdateClient, GC and public SDK API (#8, #10)', (
         expect.objectContaining({ body: expect.stringContaining('startup_confirmed') }),
       ),
     );
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({
+      type: 'startup_confirmed',
+      installId: 'app-scoped-random-reference',
+    });
   });
 
   it('downloads, verifies, atomically stages a signed release, emits events and collects garbage', async () => {
@@ -278,6 +285,12 @@ describe('staging manager, HttpUpdateClient, GC and public SDK API (#8, #10)', (
 
     const mockFetch = createMockFetch((url, init) => {
       if (url === `${baseUrl}/check` && init?.method === 'POST') {
+        expect(JSON.parse(String(init.body))).toMatchObject({
+          installId: 'persistent-sdk-test',
+          currentReleaseId: 'ota-103',
+          confirmedReleaseId: 'ota-103',
+          stagedReleaseId: null,
+        });
         const directive: UpdateDirective = {
           protocolVersion: 1,
           directiveId: 'dir-5',
@@ -353,6 +366,7 @@ describe('staging manager, HttpUpdateClient, GC and public SDK API (#8, #10)', (
 
     const sdk = createOtaUpdates({
       platform: 'ios',
+      installId: 'persistent-sdk-test',
       config: {
         appId: 'com.getcortexlabs.example',
         endpoint: `${baseUrl}/check`,
@@ -633,6 +647,7 @@ describe('staging manager, HttpUpdateClient, GC and public SDK API (#8, #10)', (
     expect(sdk.markReady()).toBe(true);
     expect(sdk.getCurrentRelease()).toBe('ota-104');
     expect(events.map((e) => e.type)).toEqual(['recovered_fallback', 'startup_confirmed']);
+    expect(events[0]).toMatchObject({ recoveredAt: '2026-12-03T00:04:00Z' });
 
     // Repeated markReady() does not emit a duplicate recovered_fallback event.
     expect(sdk.markReady()).toBe(true);
