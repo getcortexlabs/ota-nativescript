@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:tools="http://schemas.android.com/tools"
+	package="__PACKAGE__">
+
+	<uses-permission android:name="android.permission.INTERNET"/>
+
+	<application
+		android:name="com.tns.NativeScriptApplication"
+		android:allowBackup="false"
+		tools:replace="android:allowBackup"
+		android:usesCleartextTraffic="true"
+		android:label="OTA Vue Mavis"
+		android:supportsRtl="true">
+
+		<activity
+			android:name="com.tns.NativeScriptActivity"
+			android:label="OTA Vue Mavis"
+			android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|locale|uiMode"
+			android:exported="true"
+			android:launchMode="singleTask">
+
+			<meta-data android:name="SET_THEME_ON_LAUNCH" android:resource="@style/AppTheme" />
+
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity>
+		<activity android:name="com.tns.ErrorReportActivity"/>
+		<meta-data android:name="com.getcortexlabs.ota.runtimeContract" android:value="android-vue-mavis-v1" />
+	</application>
+</manifest>
