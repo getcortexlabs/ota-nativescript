@@ -3,3 +3,5 @@ coverage/
 package-lock.json
 fixtures/
 packages/ota-nativescript/platforms/
+docs/.vitepress/cache/
+docs/.vitepress/dist/

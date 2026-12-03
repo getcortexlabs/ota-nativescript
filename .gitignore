@@ -16,6 +16,10 @@ fixtures/*/.ns-plugins-build-data.json
 fixtures/*/dist/
 fixtures/*/App_Resources/Android/src/main/assets/
 
+# Docs build artifacts
+docs/.vitepress/cache/
+docs/.vitepress/dist/
+
 # Signing keys & local test secrets
 *.pem
 *.key

@@ -1,0 +1,115 @@
+/* Sidebar topic counters, curved tree lines, and New / Updated / Beta / Verified badges
+   following the Jolt and Mavis UI documentation catalog conventions. */
+
+.VPSidebarItem > .item > .text,
+.VPSidebarItem > .item > .link > .text {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+}
+
+.ota-nav-topic {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ota-nav-count {
+  margin-left: auto;
+  color: var(--vp-c-text-3);
+  font-family: var(--vp-font-family-mono);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.VPSidebarItem.level-0 > .items {
+  margin-left: 3px;
+  padding-left: 13px;
+  border-left: 1px solid var(--vp-c-divider);
+}
+
+.VPSidebarItem.level-1 > .item {
+  position: relative;
+}
+
+.VPSidebarItem.level-1 > .item::before {
+  content: '';
+  position: absolute;
+  left: -14px;
+  top: 0;
+  width: 9px;
+  height: 18px;
+  border-bottom: 1px solid var(--vp-c-divider);
+  border-bottom-left-radius: 7px;
+  pointer-events: none;
+}
+
+.ota-nav-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ota-nav-status {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-family: var(--vp-font-family-base);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.ota-nav-status.new {
+  color: #1f5c2e;
+  background: #dff3e4;
+}
+
+.ota-nav-status.updated {
+  color: #1c558d;
+  background: #e1eefb;
+}
+
+.ota-nav-status.beta {
+  color: #7c4f12;
+  background: #f8ebcc;
+}
+
+.ota-nav-status.verified {
+  color: #0b5d49;
+  background: #d5f4eb;
+}
+
+.dark .ota-nav-status.new {
+  color: #9be8b0;
+  background: #173321;
+}
+
+.dark .ota-nav-status.updated {
+  color: #9fd0fb;
+  background: #182e46;
+}
+
+.dark .ota-nav-status.beta {
+  color: #f3d28f;
+  background: #3a2d15;
+}
+
+.dark .ota-nav-status.verified {
+  color: #69f0c2;
+  background: #11352b;
+}
+
+@media (forced-colors: active) {
+  .ota-nav-status {
+    color: CanvasText;
+    background: Canvas;
+    border: 1px solid CanvasText;
+  }
+}
