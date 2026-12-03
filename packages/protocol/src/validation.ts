@@ -427,6 +427,19 @@ export function validateUpdateCheckRequest(input: unknown): UpdateCheckRequest {
     );
   }
 
+  if (obj.timestamp !== undefined)
+    result.timestamp = assertIsoUtcTimestamp(
+      obj.timestamp,
+      OTA_ERROR_CODES.CHECK_REQUEST_INVALID,
+      'timestamp',
+    );
+  for (const key of ['confirmedReleaseId', 'stagedReleaseId'] as const) {
+    if (obj[key] !== undefined)
+      result[key] =
+        obj[key] === null
+          ? null
+          : assertReleaseId(obj[key], OTA_ERROR_CODES.CHECK_REQUEST_INVALID, key);
+  }
   return result;
 }
 
@@ -741,6 +754,15 @@ export function validateLifecycleEvent(input: unknown): OtaLifecycleEvent {
       'runtimeContract',
     ),
     channel: assertNonEmptyString(obj.channel, OTA_ERROR_CODES.EVENT_INVALID, 'channel'),
+    ...(obj.installId === undefined
+      ? {}
+      : {
+          installId: assertNonEmptyString(
+            obj.installId,
+            OTA_ERROR_CODES.EVENT_INVALID,
+            'installId',
+          ),
+        }),
   };
 
   switch (obj.type) {
@@ -851,6 +873,15 @@ export function validateLifecycleEvent(input: unknown): OtaLifecycleEvent {
       return {
         ...base,
         type: 'recovered_fallback',
+        ...(obj.recoveredAt === undefined
+          ? {}
+          : {
+              recoveredAt: assertIsoUtcTimestamp(
+                obj.recoveredAt,
+                OTA_ERROR_CODES.EVENT_INVALID,
+                'recoveredAt',
+              ),
+            }),
         failedReleaseId: assertReleaseId(
           obj.failedReleaseId,
           OTA_ERROR_CODES.EVENT_INVALID,

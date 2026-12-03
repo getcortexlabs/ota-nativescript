@@ -2,8 +2,8 @@
 
 CLI (`ota-ns`) for Ed25519 key generation, per-platform NativeScript runtime compatibility fingerprinting (including Android V8 snapshot & `codeCache` checks), Webpack 5 and `@nativescript/vite` bundle packaging, offline CI verification, and local fault-injection testing.
 
-- Documentation: https://ota-ns.getcortexlabs.com/guide/cli
-- Fingerprinting guide: https://ota-ns.getcortexlabs.com/guide/fingerprinting
+- Documentation: https://otto.getcortexlabs.com/docs/guide/cli
+- Fingerprinting guide: https://otto.getcortexlabs.com/docs/guide/fingerprinting
 - Repository: https://github.com/getcortexlabs/ota-nativescript
 
 ## Install
@@ -25,3 +25,13 @@ ota-ns serve --bundle ./dist-ota/ota-105 --private-key ~/.ota-keys/prod-2026.pri
 ## License
 
 MIT
+
+## Publish to Otto Console
+
+Register your app in Otto Console, pin the public key used by `pack` and save the app publishing token as `OTTO_TOKEN` in your local environment or CI secret store. Keep the private release key on the machine that signs the bundle.
+
+```sh
+ota-ns publish --bundle ./dist-ota --endpoint https://otto.getcortexlabs.com/api/publish --channel beta
+```
+
+Use the publishing endpoint for your installation. A successful upload activates the release on the chosen channel for its platform, target build and runtime fingerprint. Retrying the same signed release and channel is idempotent. The Console can promote the release to production, pause delivery or issue a rollback directive.

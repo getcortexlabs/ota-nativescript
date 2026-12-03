@@ -1,6 +1,6 @@
 # Protocolo assinado
 
-`@getcortexlabs/ota-protocol` define o contrato HTTP agnóstico de servidor compartilhado pela CLI, pelo SDK embarcado e por qualquer servidor de releases (como `ota-ns serve` e a futura integração com o Orbit).
+`@getcortexlabs/ota-protocol` define o contrato HTTP agnóstico de servidor compartilhado pela CLI, pelo SDK embarcado e por qualquer servidor de releases (como `ota-ns serve` e o Otto).
 
 ## Três conceitos separados
 
@@ -18,3 +18,9 @@ Para voltar de `ota-105` (`directiveSeq: 12`) para `ota-104`, o servidor emite u
 - Diretivas: `ota-nativescript:directive:v1\n` + `canonicalizeJson(directive)`
 
 Vetores dourados RFC 8032 em `packages/protocol/test/vectors.json` são validados de forma idêntica em Node.js, Apple `CryptoKit` e Google Tink.
+
+## Campos opcionais de observação
+
+`UpdateCheckRequest` pode incluir `installId`, `timestamp` UTC e IDs anuláveis `confirmedReleaseId` e `stagedReleaseId`. Eventos podem incluir o mesmo `installId` por app; recuperações podem incluir a data nativa `recoveredAt`. Campos ausentes ficam desconhecidos. Essas extensões não alteram manifestos/diretivas assinados nem a versão 1 do protocolo. Relatos de clientes são observações não confiáveis para atestação.
+
+O Otto expõe o contrato em `/api/check?app=<id-do-app-no-console>` e `/api/events?app=<id-do-app-no-console>`. Os caminhos do protocolo são portáveis; use os endpoints gerados para seu app. Os eventos são `download_completed`, `validation_failed`, `staged`, `startup_confirmed` e `recovered_fallback`.

@@ -28,7 +28,7 @@ export const SIDEBAR_GROUPS: SidebarGroupMeta[] = [
   {
     id: 'operations',
     title: ['Operations & release', 'Operação e release'],
-    slugs: ['store-policy', 'support-matrix', 'validation'],
+    slugs: ['otto', 'store-policy', 'support-matrix', 'validation'],
   },
   {
     id: 'reference',
@@ -48,6 +48,7 @@ const pageTitles: Record<string, Bilingual> = {
   fingerprinting: ['Runtime fingerprinting', 'Fingerprint de compatibilidade'],
   cli: ['CLI reference (ota-ns)', 'Referência da CLI (ota-ns)'],
   'fixture-server': ['Fault-injection server', 'Servidor local de falhas'],
+  otto: ['Operating Otto', 'Operando o Otto'],
   'store-policy': ['Store policy boundaries', 'Regras das lojas'],
   'support-matrix': ['Support matrix', 'Matriz de suporte'],
   validation: ['Device validation (8/8)', 'Validação em devices (8/8)'],

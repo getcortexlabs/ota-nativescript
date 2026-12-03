@@ -1,6 +1,6 @@
 # Signed wire protocol
 
-`@getcortexlabs/ota-protocol` defines the server-agnostic HTTP contract and state schemas shared by the CLI, the on-device SDK, and any update server (including `ota-ns serve` and future Orbit integration).
+`@getcortexlabs/ota-protocol` defines the server-agnostic HTTP contract and state schemas shared by the CLI, the on-device SDK, and any update server (including `ota-ns serve` and Otto).
 
 ## Three distinct concepts
 
@@ -30,8 +30,14 @@ Domain separation guarantees a signed manifest can never be reinterpreted as a s
 | `POST /check`               | Client sends `UpdateCheckRequest` (`appId`, `platform`, `binaryVersion`, `targetBuild`, `runtimeContract`, `channel`, `currentReleaseId`, `currentDirectiveSeq`); server returns `{ protocolVersion: 1, status: "none" }` or `{ protocolVersion: 1, status: "directive", signedDirective }`. |
 | `GET <manifestUrl>`         | Returns `SignedManifest` (`{ manifest, signature }`).                                                                                                                                                                                                                                        |
 | `GET <assetBaseUrl>/<path>` | Streams exact immutable bytes for each file listed in `manifest.files`.                                                                                                                                                                                                                      |
-| `POST /events` (optional)   | Receives best-effort `OtaLifecycleEvent` telemetry (`check_started`, `download_progress`, `staged`, `boot_confirmed`, `recovery_triggered`, `error`).                                                                                                                                        |
+| `POST /events` (optional)   | Receives best-effort `OtaLifecycleEvent` telemetry (`download_completed`, `validation_failed`, `staged`, `startup_confirmed`, `recovered_fallback`).                                                                                                                                         |
 
 ## Cross-platform golden vectors
 
 `packages/protocol/test/vectors.json` holds RFC 8032 Ed25519 golden vectors verified identically across Node.js `crypto`, Apple `CryptoKit` (iOS) and Google Tink `Ed25519Verify` (Android).
+
+## Optional observation fields
+
+`UpdateCheckRequest` may include `installId`, a UTC `timestamp`, nullable `confirmedReleaseId` and nullable `stagedReleaseId`. Lifecycle events may include the same app-scoped `installId`; recovery events may include the actual native `recoveredAt`. Missing fields are left unknown. These extensions do not alter signed manifests/directives or protocol version 1. Treat client reports as untrusted operational observations, never attestation.
+
+Otto exposes this contract under `/api/check?app=<console-app-id>` and `/api/events?app=<console-app-id>`. The protocol paths above describe the portable contract; use the endpoints generated for your app.

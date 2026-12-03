@@ -343,3 +343,60 @@ describe('boot state and lifecycle events', () => {
     );
   });
 });
+
+describe('optional installation observation fields', () => {
+  const request = {
+    protocolVersion: 1,
+    appId: 'com.example.app',
+    platform: 'ios',
+    binaryVersion: '1',
+    targetBuild: '42',
+    runtimeContract: 'ios-v1',
+    channel: 'beta',
+    currentReleaseId: null,
+    currentDirectiveSeq: 0,
+  };
+  it('preserves legacy payloads without inventing observation data', () => {
+    expect(validateUpdateCheckRequest(request)).toEqual(request);
+  });
+  it('retains identity, precise timestamps and nullable boot references', () => {
+    const observed = {
+      ...request,
+      installId: 'random-local-id',
+      timestamp: '2026-12-03T00:00:00.123Z',
+      confirmedReleaseId: 'good',
+      stagedReleaseId: null,
+    };
+    expect(validateUpdateCheckRequest(observed)).toEqual(observed);
+    const event = {
+      ...request,
+      type: 'recovered_fallback',
+      timestamp: '2026-12-03T00:01:00Z',
+      recoveredAt: observed.timestamp,
+      installId: observed.installId,
+      failedReleaseId: 'bad',
+      recoveredTo: 'embedded',
+      recoveredReleaseId: null,
+      attempts: 1,
+    };
+    expect(validateLifecycleEvent(event)).toMatchObject({
+      installId: observed.installId,
+      recoveredAt: observed.timestamp,
+    });
+  });
+  it('rejects malformed timestamps and release references', () => {
+    expect(() => validateUpdateCheckRequest({ ...request, timestamp: 'yesterday' })).toThrow();
+    expect(() => validateUpdateCheckRequest({ ...request, stagedReleaseId: '../bad' })).toThrow();
+    expect(() =>
+      validateLifecycleEvent({
+        ...request,
+        type: 'startup_confirmed',
+        releaseId: null,
+        source: 'embedded',
+        attempts: 0,
+        timestamp: '2026-12-03T00:00:00Z',
+        installId: '',
+      }),
+    ).toThrow();
+  });
+});

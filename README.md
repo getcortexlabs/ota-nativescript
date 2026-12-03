@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://ota-ns.getcortexlabs.com/guide/">Documentation</a> · <a href="https://github.com/getcortexlabs/ota-nativescript/issues/1">Roadmap (#1)</a> · <a href="./SUPPORT_MATRIX.md">Support matrix</a> · <a href="https://github.com/getcortexlabs/ota-nativescript/milestones">Milestones</a>
+  <a href="https://otto.getcortexlabs.com/docs/guide/">Documentation</a> · <a href="https://github.com/getcortexlabs/ota-nativescript/issues/1">Roadmap (#1)</a> · <a href="./SUPPORT_MATRIX.md">Support matrix</a> · <a href="https://github.com/getcortexlabs/ota-nativescript/milestones">Milestones</a>
 </p>
 
 ```ts
@@ -38,9 +38,9 @@ Shipping JavaScript over the air in NativeScript breaks in three specific ways w
 
 `ota-nativescript` addresses those directly. Minimal native bootstrappers on iOS and Android select the active bundle before V8 starts, without forking `@nativescript/ios` or `@nativescript/android` and without hand-editing generated `platforms/` folders. Bundles are staged atomically as complete, Ed25519-signed packages verified against a per-platform runtime contract, activated on the next full process launch, and rolled back offline if startup fails before `markReady()`.
 
-The SDK stays independent of any specific UI library or hosting backend. It speaks a server-agnostic HTTP contract tested locally via a fixture server; [Orbit](https://github.com/getcortexlabs/orbit-docs) integration and Mavis CLI setup come separately once the on-device SDK holds on release builds.
+The SDK stays independent of any specific UI library or hosting backend. It speaks a server-agnostic HTTP contract tested locally via a fixture server; [Otto](https://otto.getcortexlabs.com) provides the hosted console, app-scoped publishing, channels and delivery telemetry. The SDK also works with self-hosted Otto or any compatible server.
 
-**Current status (M0–M3 + `#15`, `#16`, `#17` verified).** All v0.1 milestones plus NativeScript 9.1 `@nativescript/vite` production support ([#15](https://github.com/getcortexlabs/ota-nativescript/issues/15)), Android V8 snapshot compatibility rules & `codeCache` verification ([#16](https://github.com/getcortexlabs/ota-nativescript/issues/16)), and content-addressed file reuse across releases ([#17](https://github.com/getcortexlabs/ota-nativescript/issues/17)) are delivered and verified 8/8 on both **Webpack 5** (`fixtures/vue-mavis-app`, NativeScript-Vue 3 + Mavis + Jolt) and **Vite 8 / Rolldown** (`fixtures/vite-app`, native ESM + `require(esm)` + `ns:util` + Web Worker) running on iOS 26.2 Simulator (`@nativescript/ios` `9.1.1`) and a physical Xiaomi `M2103K19PG` Android 16 / API 36 device (`@nativescript/android` `9.1.3`, signed R8 `minifyEnabled true` APK). Full operational docs and interactive Jolt Web labs live at [ota-ns.getcortexlabs.com](https://ota-ns.getcortexlabs.com/guide/). Follow roadmap & ecosystem integrations in [#1](https://github.com/getcortexlabs/ota-nativescript/issues/1).
+**Current status (M0–M3 + `#15`, `#16`, `#17` verified).** All v0.1 milestones plus NativeScript 9.1 `@nativescript/vite` production support ([#15](https://github.com/getcortexlabs/ota-nativescript/issues/15)), Android V8 snapshot compatibility rules & `codeCache` verification ([#16](https://github.com/getcortexlabs/ota-nativescript/issues/16)), and content-addressed file reuse across releases ([#17](https://github.com/getcortexlabs/ota-nativescript/issues/17)) are delivered and verified 8/8 on both **Webpack 5** (`fixtures/vue-mavis-app`, NativeScript-Vue 3 + Mavis + Jolt) and **Vite 8 / Rolldown** (`fixtures/vite-app`, native ESM + `require(esm)` + `ns:util` + Web Worker) running on iOS 26.2 Simulator (`@nativescript/ios` `9.1.1`) and a physical Xiaomi `M2103K19PG` Android 16 / API 36 device (`@nativescript/android` `9.1.3`, signed R8 `minifyEnabled true` APK). Full operational docs and interactive Jolt Web labs live at [otto.getcortexlabs.com/docs](https://otto.getcortexlabs.com/docs/guide/). Follow roadmap & ecosystem integrations in [#1](https://github.com/getcortexlabs/ota-nativescript/issues/1).
 
 ## How it works
 

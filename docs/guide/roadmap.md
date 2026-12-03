@@ -14,5 +14,5 @@ All four v0.1 milestones (**M0** through **M3**) are delivered and proven on iOS
 
 ## Next ecosystem integrations
 
-- <StatusBadge status="beta" label="Beta" /> **Orbit control plane (`getcortexlabs/orbit#698`)** — hosted channels, gradual percentage rollouts, monotonic `directiveSeq` issuance, immutable artifact storage and `POST /events` telemetry aggregation on top of `@getcortexlabs/ota-protocol`.
-- <StatusBadge status="beta" label="Beta" /> **Mavis CLI guided setup (`getcortexlabs/mavis-ui#493`)** — `init` / `publish` commands wrapping `ota-ns keygen`, `fingerprint`, `pack`, `verify` and direct upload to Orbit.
+- <StatusBadge status="beta" label="Beta" /> **Otto Console** — workspaces, teams, channels, immutable publishing, gradual rollouts, delivery diagnosis, native fingerprints, reports and observed installations. Optional protection and guarded cleanup live in app settings. Domain and SMTP acceptance depend on the hosting environment being configured. See [Operating Otto](./otto).
+- <StatusBadge status="beta" label="Beta" /> **Mavis CLI guided setup (`getcortexlabs/mavis-ui#493`)** — `init` / `publish` commands wrapping `ota-ns keygen`, `fingerprint`, `pack`, `verify` and direct upload to Otto.

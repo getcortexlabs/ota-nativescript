@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   HttpUpdateClient,
   OTA_ERROR_CODES,
@@ -222,14 +222,61 @@ describe('staging manager, HttpUpdateClient, GC and public SDK API (#8, #10)', (
   const tempDirs: string[] = [];
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     for (const dir of tempDirs.splice(0)) {
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });
 
+  it('sends an identified cold-launch receipt even when markReady precedes the first check', async () => {
+    const fetchMock = vi.fn(
+      async (_url: unknown, _init?: RequestInit) => new Response(null, { status: 204 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const sdk = createOtaUpdates({
+      platform: 'ios',
+      installId: 'app-scoped-random-reference',
+      config: {
+        appId: 'com.example.desk',
+        endpoint: 'https://updates.example.com/check',
+        eventsEndpoint: 'https://updates.example.com/events',
+        channel: 'beta',
+        runtimeContract: 'ios-v1',
+        publicKeys: { test: Buffer.alloc(32).toString('base64') },
+      },
+      bootBridge: {
+        markReady: () => true,
+        getBootInfo: () => ({
+          source: 'embedded',
+          releaseId: null,
+          bundlePath: '/app',
+          binaryVersion: '1',
+          targetBuild: '1',
+          runtimeContract: 'ios-v1',
+          pendingConfirmation: false,
+          launchAttempts: 1,
+          lastRecovery: null,
+        }),
+      },
+    });
+    expect(sdk.markReady()).toBe(true);
+    await vi.waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        'https://updates.example.com/events',
+        expect.objectContaining({ body: expect.stringContaining('startup_confirmed') }),
+      ),
+    );
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({
+      type: 'startup_confirmed',
+      installId: 'app-scoped-random-reference',
+    });
+  });
+
   it('downloads, verifies, atomically stages a signed release, emits events and collects garbage', async () => {
     const baseUrl = 'https://updates.example.com';
     const files = makeBundleFiles('ota-105');
+    files['assets/receipt #1.png'] = files['assets/badge.png']!;
+    delete files['assets/badge.png'];
     const manifest = buildManifest('ota-105', files);
     const reportedEvents: unknown[] = [];
 
@@ -238,6 +285,12 @@ describe('staging manager, HttpUpdateClient, GC and public SDK API (#8, #10)', (
 
     const mockFetch = createMockFetch((url, init) => {
       if (url === `${baseUrl}/check` && init?.method === 'POST') {
+        expect(JSON.parse(String(init.body))).toMatchObject({
+          installId: 'persistent-sdk-test',
+          currentReleaseId: 'ota-103',
+          confirmedReleaseId: 'ota-103',
+          stagedReleaseId: null,
+        });
         const directive: UpdateDirective = {
           protocolVersion: 1,
           directiveId: 'dir-5',
@@ -268,7 +321,7 @@ describe('staging manager, HttpUpdateClient, GC and public SDK API (#8, #10)', (
 
       if (url.startsWith(`${baseUrl}/releases/ota-105/files/`)) {
         const rel = url.slice(`${baseUrl}/releases/ota-105/files/`.length);
-        const data = files[rel];
+        const data = files[decodeURIComponent(rel)];
         if (data) return { body: data };
       }
 
@@ -313,6 +366,7 @@ describe('staging manager, HttpUpdateClient, GC and public SDK API (#8, #10)', (
 
     const sdk = createOtaUpdates({
       platform: 'ios',
+      installId: 'persistent-sdk-test',
       config: {
         appId: 'com.getcortexlabs.example',
         endpoint: `${baseUrl}/check`,
@@ -593,6 +647,7 @@ describe('staging manager, HttpUpdateClient, GC and public SDK API (#8, #10)', (
     expect(sdk.markReady()).toBe(true);
     expect(sdk.getCurrentRelease()).toBe('ota-104');
     expect(events.map((e) => e.type)).toEqual(['recovered_fallback', 'startup_confirmed']);
+    expect(events[0]).toMatchObject({ recoveredAt: '2026-12-03T00:04:00Z' });
 
     // Repeated markReady() does not emit a duplicate recovered_fallback event.
     expect(sdk.markReady()).toBe(true);

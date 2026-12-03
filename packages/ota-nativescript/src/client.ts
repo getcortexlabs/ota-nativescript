@@ -67,6 +67,7 @@ export interface OtaUpdatesOptions {
     getBootInfo(): NativeBootInfo | null;
     markReady(): boolean;
   };
+  /** Persist an app-scoped random ID across launches. Never use an email or advertising ID. */
   installId?: string;
   timeoutMs?: number;
   maxBundleBytes?: number;
@@ -94,7 +95,7 @@ export function createOtaUpdates(options: OtaUpdatesOptions = {}): OtaUpdatesApi
     markReady: nativeMarkReady,
   };
   const listeners = new Set<OtaEventListener>();
-  const now = options.now ?? (() => new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'));
+  const now = options.now ?? (() => new Date().toISOString());
 
   let resolvedConfig: EmbeddedOtaConfig | null = options.config
     ? validateEmbeddedOtaConfig(options.config)
@@ -182,8 +183,11 @@ export function createOtaUpdates(options: OtaUpdatesOptions = {}): OtaUpdatesApi
 
     const shouldReportRemotely =
       options.reportEventsRemotely ?? Boolean(resolvedConfig?.eventsEndpoint);
-    if (shouldReportRemotely && resolvedClient?.reportEvent) {
-      void resolvedClient.reportEvent(event).catch(() => undefined);
+    if (shouldReportRemotely) {
+      // markReady() usually precedes the first update check on a cold launch.
+      void Promise.resolve()
+        .then(() => requireClient().reportEvent?.(event))
+        .catch(() => undefined);
     }
   }
 
@@ -196,8 +200,9 @@ export function createOtaUpdates(options: OtaUpdatesOptions = {}): OtaUpdatesApi
     targetBuild: string;
     runtimeContract: string;
     channel: string;
+    installId?: string;
   } {
-    const cfg = resolvedConfig ?? nativeGetEmbeddedConfig();
+    const cfg = (resolvedConfig ??= nativeGetEmbeddedConfig());
     return {
       protocolVersion: PROTOCOL_VERSION,
       timestamp: now(),
@@ -207,6 +212,7 @@ export function createOtaUpdates(options: OtaUpdatesOptions = {}): OtaUpdatesApi
       targetBuild: bootInfo.targetBuild,
       runtimeContract: bootInfo.runtimeContract,
       channel: cfg?.channel ?? 'unknown',
+      ...(options.installId ? { installId: options.installId } : {}),
     };
   }
 
@@ -237,6 +243,7 @@ export function createOtaUpdates(options: OtaUpdatesOptions = {}): OtaUpdatesApi
             recoveredTo: before.lastRecovery.recoveredTo,
             recoveredReleaseId: before.lastRecovery.recoveredReleaseId,
             attempts: before.lastRecovery.attempts,
+            recoveredAt: before.lastRecovery.recoveredAt,
           });
         }
 
@@ -270,6 +277,9 @@ export function createOtaUpdates(options: OtaUpdatesOptions = {}): OtaUpdatesApi
         channel: cfg.channel,
         currentReleaseId: bootInfo.releaseId,
         currentDirectiveSeq: state.lastDirectiveSeq,
+        timestamp: now(),
+        confirmedReleaseId: state.confirmedReleaseId,
+        stagedReleaseId: state.stagedReleaseId,
         ...(options.installId ? { installId: options.installId } : {}),
       });
 

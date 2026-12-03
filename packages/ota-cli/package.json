@@ -4,7 +4,7 @@
   "description": "Packaging, signing, runtime fingerprinting, and local fixture server CLI for ota-nativescript.",
   "license": "MIT",
   "author": "Rafael Augusto <rafael@getcortexlabs.com>",
-  "homepage": "https://ota-ns.getcortexlabs.com/guide/cli",
+  "homepage": "https://otto.getcortexlabs.com/docs/guide/cli",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/getcortexlabs/ota-nativescript.git",
