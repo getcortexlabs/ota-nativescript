@@ -8,13 +8,17 @@ export default defineConfig({
   cleanUrls: true,
   lastUpdated: true,
   head: [
-    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/mark-dark.svg' }],
+    ['link', { rel: 'icon', href: '/favicon.ico', sizes: 'any' }],
+    ['link', { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32.png' }],
+    ['link', { rel: 'icon', type: 'image/png', sizes: '192x192', href: '/favicon-192.png' }],
+    ['link', { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png' }],
     ['meta', { name: 'theme-color', content: '#0c100f' }],
+    ['meta', { property: 'og:image', content: 'https://ota-ns.getcortexlabs.com/logo.png' }],
+    ['meta', { name: 'twitter:image', content: 'https://ota-ns.getcortexlabs.com/logo.png' }],
   ],
   themeConfig: {
     logo: {
-      light: '/mark-light.svg',
-      dark: '/mark-dark.svg',
+      src: '/logo.png',
       alt: 'ota-nativescript',
     },
     siteTitle: 'ota-nativescript',

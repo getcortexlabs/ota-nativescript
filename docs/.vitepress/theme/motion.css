@@ -68,6 +68,12 @@
   letter-spacing: -0.04em;
 }
 
+.ota-brand-logo {
+  display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 10px rgba(52, 227, 160, 0.28));
+}
+
 .ota-brand-tag {
   font-family: var(--vp-font-family-mono);
   font-size: 10px;
@@ -356,10 +362,43 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   margin-bottom: 16px;
   font-family: var(--vp-font-family-mono);
   font-size: 11px;
   color: var(--muted);
+}
+
+.ota-stage-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ota-hero-mascot {
+  flex: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.ota-hero-mascot img {
+  display: block;
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 18px rgba(52, 227, 160, 0.32));
+}
+
+.ota-stage-title {
+  color: var(--paper);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ota-stage-sub {
+  color: var(--muted);
+  font-size: 10.5px;
+  margin-top: 2px;
 }
 
 .ota-stage-svg {

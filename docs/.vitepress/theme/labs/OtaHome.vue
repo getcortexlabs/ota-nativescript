@@ -15,6 +15,7 @@ const headlineAccent = ref<HTMLElement>();
 const primaryCtaRegion = ref<HTMLElement>();
 const primaryCtaBtn = ref<HTMLElement>();
 const heroStage = ref<HTMLElement>();
+const heroMascot = ref<HTMLElement>();
 const mScenarios = ref<HTMLElement>();
 const mPlatforms = ref<HTMLElement>();
 const mTests = ref<HTMLElement>();
@@ -401,6 +402,21 @@ const { ready } = useMotion((motion) => {
     });
   }
 
+  // 6b. Playful Jolt spring float + bouncy press on the armadillo mascot
+  if (heroMascot.value) {
+    motion.animate(
+      heroMascot.value,
+      { y: [0, -7, 0], rotate: [-1.5, 1.5, -1.5] },
+      { duration: 3600, ease: 'easeInOut', repeat: Infinity },
+    );
+    const mascotPress = motion.press(
+      heroMascot.value,
+      { scale: 0.9, rotate: -6 },
+      { transition: 'bouncy' },
+    );
+    disposables.push(() => mascotPress.dispose());
+  }
+
   // 7. Continuous pulsing live telemetry dots
   const liveDots = Array.from(root.value.querySelectorAll<HTMLElement>('.ota-live-dot'));
   if (liveDots.length > 0) {
@@ -550,7 +566,18 @@ const { ready } = useMotion((motion) => {
 
           <div ref="heroStage" class="ota-hero-stage">
             <div class="ota-stage-header">
-              <span>● ● ● &nbsp;CortexOtaBootstrapper · pre-V8</span>
+              <div class="ota-stage-identity">
+                <div ref="heroMascot" class="ota-hero-mascot" title="ota-nativescript">
+                  <picture>
+                    <source srcset="/logo.webp" type="image/webp" />
+                    <img src="/logo.png" alt="ota-nativescript mascot" width="56" height="56" />
+                  </picture>
+                </div>
+                <div>
+                  <div class="ota-stage-title">CortexOtaBootstrapper · pre-V8</div>
+                  <div class="ota-stage-sub">iOS CryptoKit · Android Tink R8</div>
+                </div>
+              </div>
               <span class="ota-nav-status verified" style="margin-left: 0">Ed25519 + SHA-256</span>
             </div>
 

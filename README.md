@@ -1,8 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/mark-dark.svg">
-    <img src="./.github/assets/mark-light.svg" alt="ota-nativescript" width="56">
-  </picture>
+  <img src="./.github/assets/logo.png" alt="ota-nativescript" width="136">
 </p>
 
 <h1 align="center">ota-nativescript</h1>

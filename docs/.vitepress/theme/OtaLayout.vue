@@ -38,7 +38,16 @@ function switchLocale(event: Event) {
 
     <header class="ota-site-nav">
       <a :href="`${prefix}/`" class="ota-site-brand" aria-label="ota-nativescript">
-        <img src="/mark-dark.svg" alt="" width="28" height="28" />
+        <picture>
+          <source srcset="/logo.webp" type="image/webp" />
+          <img
+            class="ota-brand-logo"
+            src="/logo.png"
+            alt="ota-nativescript"
+            width="34"
+            height="34"
+          />
+        </picture>
         <span>ota-nativescript</span>
         <span class="ota-brand-tag">v{{ DOCS_VERSION }}</span>
       </a>
@@ -114,7 +123,10 @@ function switchLocale(event: Event) {
       <div class="ota-footer-grid">
         <div>
           <div class="ota-footer-brand">
-            <img src="/mark-dark.svg" alt="" width="24" height="24" />
+            <picture>
+              <source srcset="/logo.webp" type="image/webp" />
+              <img class="ota-brand-logo" src="/logo.png" alt="" width="28" height="28" />
+            </picture>
             <strong>ota-nativescript</strong>
           </div>
           <p class="ota-footer-sub">
