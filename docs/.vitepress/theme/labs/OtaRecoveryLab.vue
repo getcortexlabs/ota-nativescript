@@ -10,6 +10,7 @@ const pt = computed(() => lang.value === 'pt-BR');
 const root = ref<HTMLElement>();
 const attemptsEl = ref<HTMLElement>();
 const stateCard = ref<HTMLElement>();
+const statusPill = ref<HTMLElement>();
 const phase = ref(0);
 let rollbackDrawer: WebPathDrawing | undefined;
 
@@ -18,7 +19,7 @@ const phases = computed(() =>
     ? [
         {
           label: '1. Candidato Staged',
-          badge: 'ONLINE',
+          badge: 'STAGED',
           tone: 'info',
           attempts: 0,
           activeBundle: 'ota-vue-v2 (confirmed)',
@@ -165,11 +166,11 @@ const phases = computed(() =>
 
 const current = computed(() => phases.value[phase.value]!);
 
-const { getRuntime } = useMotion((motion) => {
+const { ready, getRuntime } = useMotion((motion) => {
   if (!root.value) return;
   const buttons = Array.from(root.value.querySelectorAll<HTMLElement>('.ota-pill-btn'));
   const handles = buttons.map((btn) =>
-    motion.press(btn, { scale: 0.96 }, { type: 'spring', stiffness: 520, damping: 28 }),
+    motion.press(btn, { scale: 0.94 }, { transition: 'snappy' }),
   );
   const path = root.value.querySelector<SVGPathElement>('.recovery-arc');
   if (path) {
@@ -187,14 +188,25 @@ function animatePhase() {
   if (!motion) return;
 
   if (attemptsEl.value) {
-    motion.rollTo(attemptsEl.value, current.value.attempts, { duration: 420, tabular: true });
+    motion.rollTo(attemptsEl.value, current.value.attempts, {
+      duration: 460,
+      bounce: 0.2,
+      tabular: true,
+    });
   }
   if (stateCard.value) {
     motion.animate(
       stateCard.value,
-      phase.value === 1 ? { x: [0, -8, 7, -4, 0] } : { opacity: [0.65, 1], y: [8, 0] },
-      { type: 'spring', stiffness: 320, damping: 26 },
+      phase.value === 1
+        ? { x: [0, -12, 10, -7, 4, 0] }
+        : { opacity: [0.45, 1], y: [12, 0], scale: [0.98, 1] },
+      phase.value === 1
+        ? { duration: 460, ease: 'easeOut' }
+        : { type: 'spring', stiffness: 320, damping: 24 },
     );
+  }
+  if (statusPill.value) {
+    motion.symbolEffect(statusPill.value, 'bounce', { speed: 1.05 });
   }
   rollbackDrawer?.animate(phase.value === 2 ? 1 : 0, 'snappy');
 }
@@ -206,7 +218,7 @@ watch(phase, async () => {
 </script>
 
 <template>
-  <div ref="root" class="ota-lab">
+  <div ref="root" class="ota-lab" :data-jolt-ready="ready">
     <div class="ota-lab-head">
       <div class="ota-lab-title">
         <span class="ota-lab-kicker">Jolt Recovery Lab</span>
@@ -218,7 +230,9 @@ watch(phase, async () => {
           }}
         </h3>
       </div>
-      <span class="rec-status-pill" :class="current.tone">{{ current.badge }}</span>
+      <span ref="statusPill" class="rec-status-pill" :class="current.tone">{{
+        current.badge
+      }}</span>
     </div>
 
     <div class="ota-lab-controls" style="margin-bottom: 18px">
@@ -295,12 +309,11 @@ watch(phase, async () => {
         embedded (B2)
       </text>
 
-      <!-- Recovery bypass arc animated by Jolt drawPath -->
       <path
         class="recovery-arc"
         d="M303 26 C303 4, 93 4, 93 26"
         stroke="#34e3a0"
-        stroke-width="3"
+        stroke-width="3.5"
         stroke-linecap="round"
         fill="none"
       />
@@ -382,6 +395,7 @@ watch(phase, async () => {
 }
 
 .rec-num {
+  display: inline-block;
   font-family: var(--vp-font-family-mono);
   font-variant-numeric: tabular-nums;
 }

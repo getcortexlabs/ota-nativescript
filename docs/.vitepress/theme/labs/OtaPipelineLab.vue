@@ -19,6 +19,7 @@ const playing = ref(false);
 let autoTimer: ReturnType<typeof setInterval> | undefined;
 let shimmerHandle: WebLoadingEffect | undefined;
 let pathDrawers: WebPathDrawing[] = [];
+let hasStartedIntro = false;
 
 const steps = computed(() =>
   pt.value
@@ -178,12 +179,12 @@ const steps = computed(() =>
 
 const activeStep = computed(() => steps.value[step.value]!);
 
-const { getRuntime } = useMotion((motion) => {
+const { ready, getRuntime } = useMotion((motion) => {
   if (!root.value) return;
 
   const buttons = Array.from(root.value.querySelectorAll<HTMLElement>('.ota-pill-btn'));
   const pressHandles = buttons.map((btn) =>
-    motion.press(btn, { scale: 0.96 }, { type: 'spring', stiffness: 520, damping: 28 }),
+    motion.press(btn, { scale: 0.94 }, { transition: 'snappy' }),
   );
 
   const svgPaths = Array.from(root.value.querySelectorAll<SVGPathElement>('.pipe-wire'));
@@ -191,8 +192,25 @@ const { getRuntime } = useMotion((motion) => {
 
   animateForStep(step.value);
 
+  // Start one live cycle automatically when scrolled into view so visitors immediately see Jolt in motion.
+  let io: IntersectionObserver | undefined;
+  if (typeof IntersectionObserver !== 'undefined' && !motion.reducedMotion()) {
+    io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting) && !hasStartedIntro) {
+          hasStartedIntro = true;
+          io?.disconnect();
+          startAuto();
+        }
+      },
+      { threshold: 0.35 },
+    );
+    io.observe(root.value);
+  }
+
   return () => {
-    if (autoTimer) clearInterval(autoTimer);
+    io?.disconnect();
+    stopAuto();
     shimmerHandle?.();
     pressHandles.forEach((h) => h.dispose());
     pathDrawers.forEach((d) => d.dispose());
@@ -205,43 +223,57 @@ function animateForStep(idx: number) {
 
   const current = steps.value[idx]!;
   if (filesCounter.value) {
-    motion.rollTo(filesCounter.value, current.files, { duration: 480, tabular: true });
+    motion.rollTo(filesCounter.value, current.files, {
+      duration: 540,
+      bounce: 0.2,
+      tabular: true,
+    });
   }
   if (bytesCounter.value) {
-    motion.rollTo(bytesCounter.value, current.kb, { duration: 540, tabular: true });
+    motion.rollTo(bytesCounter.value, current.kb, {
+      duration: 620,
+      bounce: 0.15,
+      tabular: true,
+    });
   }
 
-  // Animate SVG paths progressively with Jolt drawPath
   pathDrawers.forEach((drawer, i) => {
-    const target = idx > i ? 1 : idx === i && i === 0 ? 0.25 : 0;
+    const target = idx > i ? 1 : idx === i && i === 0 ? 0.3 : 0;
     drawer.animate(target, 'snappy');
   });
 
-  // Shimmer active only during step 2 (streaming download)
   shimmerHandle?.();
   shimmerHandle = undefined;
   if (idx === 2 && shimmerTrack.value) {
-    shimmerHandle = motion.shimmer(shimmerTrack.value, { duration: 1050 });
+    shimmerHandle = motion.shimmer(shimmerTrack.value, { duration: 950 });
   }
 
-  // Spring pop active storage slot cards
   const slots = Array.from(root.value.querySelectorAll<HTMLElement>('.pipe-slot'));
   slots.forEach((slot) => {
     const isHighlighted = slot.dataset.active === 'true';
     motion.animate(
       slot,
-      { scale: isHighlighted ? 1.02 : 0.99, y: isHighlighted ? -2 : 0 },
-      { type: 'spring', stiffness: 360, damping: 24 },
+      { scale: isHighlighted ? 1.03 : 0.985, y: isHighlighted ? -4 : 0 },
+      { type: 'spring', stiffness: 360, damping: 22 },
     );
   });
 
+  const explainBox = root.value.querySelector<HTMLElement>('.pipe-explain');
+  if (explainBox) {
+    motion.animate(
+      explainBox,
+      { opacity: [0.55, 1], y: [8, 0] },
+      { duration: 320, ease: 'easeOut' },
+    );
+  }
+
   if (idx === 5) {
     if (checkIcon.value) {
-      motion.symbolEffect(checkIcon.value, 'bounce', { speed: 1.1 });
+      motion.symbolEffect(checkIcon.value, 'bounce', { speed: 1.0 });
     }
     if (stageCard.value && !motion.reducedMotion()) {
       motion.confetti(stageCard.value, {
-        count: 24,
+        count: 28,
         colors: ['#34e3a0', '#54d2f6', '#f5b841', '#eaf0ec'],
       });
     }
@@ -258,11 +290,8 @@ function selectStep(index: number) {
   step.value = index;
 }
 
-function toggleAuto() {
-  if (playing.value) {
-    stopAuto();
-    return;
-  }
+function startAuto() {
+  stopAuto();
   playing.value = true;
   if (step.value >= steps.value.length - 1) step.value = 0;
   autoTimer = setInterval(() => {
@@ -271,7 +300,15 @@ function toggleAuto() {
     } else {
       stopAuto();
     }
-  }, 1650);
+  }, 1550);
+}
+
+function toggleAuto() {
+  if (playing.value) {
+    stopAuto();
+    return;
+  }
+  startAuto();
 }
 
 function stopAuto() {
@@ -284,7 +321,7 @@ function stopAuto() {
 </script>
 
 <template>
-  <div ref="root" class="ota-lab">
+  <div ref="root" class="ota-lab" :data-jolt-ready="ready">
     <div class="ota-lab-head">
       <div class="ota-lab-title">
         <span class="ota-lab-kicker">Jolt Interactive Lab</span>
@@ -341,21 +378,21 @@ function stopAuto() {
           class="pipe-wire"
           d="M88 36 H235"
           stroke="#34e3a0"
-          stroke-width="3"
+          stroke-width="3.5"
           stroke-linecap="round"
         />
         <path
           class="pipe-wire"
           d="M255 36 H405"
           stroke="#54d2f6"
-          stroke-width="3"
+          stroke-width="3.5"
           stroke-linecap="round"
         />
         <path
           class="pipe-wire"
           d="M425 36 H560"
           stroke="#34e3a0"
-          stroke-width="3"
+          stroke-width="3.5"
           stroke-linecap="round"
         />
         <circle cx="80" cy="36" r="10" :fill="step >= 1 ? '#34e3a0' : '#33443d'" />
@@ -521,7 +558,7 @@ function stopAuto() {
 
 .pipe-slot.active {
   border-color: #34e3a0;
-  box-shadow: 0 0 0 1px rgba(52, 227, 160, 0.25);
+  box-shadow: 0 0 0 1px rgba(52, 227, 160, 0.28);
 }
 
 .pipe-slot.warn {
@@ -557,20 +594,21 @@ function stopAuto() {
 }
 
 .mono-num {
+  display: inline-block;
   font-family: var(--vp-font-family-mono);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .pipe-shimmer-bar {
-  height: 6px;
+  height: 7px;
   border-radius: 999px;
-  background: rgba(84, 210, 246, 0.16);
+  background: rgba(84, 210, 246, 0.18);
   overflow: hidden;
 }
 
 .pipe-shimmer-bar.filled {
-  background: linear-gradient(90deg, rgba(84, 210, 246, 0.45), rgba(52, 227, 160, 0.65));
+  background: linear-gradient(90deg, rgba(84, 210, 246, 0.52), rgba(52, 227, 160, 0.72));
 }
 
 .pipe-explain {

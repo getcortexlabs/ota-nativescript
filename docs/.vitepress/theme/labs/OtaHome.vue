@@ -12,6 +12,8 @@ const prefix = computed(() => (pt.value ? '/pt-BR' : ''));
 
 const root = ref<HTMLElement>();
 const headlineAccent = ref<HTMLElement>();
+const primaryCtaRegion = ref<HTMLElement>();
+const primaryCtaBtn = ref<HTMLElement>();
 const heroStage = ref<HTMLElement>();
 const mScenarios = ref<HTMLElement>();
 const mPlatforms = ref<HTMLElement>();
@@ -314,43 +316,80 @@ const proofItems = computed(() =>
       ],
 );
 
-useMotion((motion) => {
+const { ready } = useMotion((motion) => {
   if (!root.value) return;
   const disposables: Array<() => void> = [];
 
-  // 1. Hero staggered entrance
-  const heroStagger = Array.from(root.value.querySelectorAll<HTMLElement>('.hero-enter'));
-  motion.animate(
-    heroStagger,
-    { opacity: [0, 1], y: [22, 0] },
-    { type: 'spring', stiffness: 300, damping: 28, stagger: { each: 65 } },
-  );
+  // 1. Bold Jolt headline line sweep (matches jolt.rafaelaugusto.dev)
+  const headlineLines = Array.from(root.value.querySelectorAll<HTMLElement>('.hero-line'));
+  if (headlineLines.length > 0) {
+    motion.animate(
+      headlineLines,
+      { y: [56, 0], opacity: [0, 1] },
+      { duration: 860, ease: 'easeOut', stagger: 120 },
+    );
+    headlineLines.forEach((line) => {
+      const obs = motion.observeGeometry(line);
+      disposables.push(() => obs.dispose());
+    });
+  }
 
-  // 2. Hero accent gradient shimmer powered by Jolt gradientText
+  // 2. Staggered hero eyebrow, lead, CTAs, metrics
+  const heroStagger = Array.from(root.value.querySelectorAll<HTMLElement>('.hero-enter'));
+  if (heroStagger.length > 0) {
+    motion.animate(
+      heroStagger,
+      { opacity: [0, 1], y: [28, 0] },
+      { duration: 720, ease: 'easeOut', stagger: 80, delay: 120 },
+    );
+  }
+
+  // 3. Luminous gradient sweep on accent phrase via Jolt gradientText
   if (headlineAccent.value) {
     const gt = motion.gradientText(headlineAccent.value, {
-      colors: ['#34e3a0', '#54d2f6', '#34e3a0'],
-      angle: 105,
+      colors: ['#34e3a0', '#54d2f6', '#7ef7c9'],
+      angle: 100,
+      sheen: { color: '#ffffff', width: 0.34, direction: 'right' },
     });
-    gt.play({ duration: 4200, ease: 'linear', repeat: Infinity });
+    gt.play({ duration: 2400, ease: 'easeInOut', repeat: Infinity, repeatDelay: 1200 });
     disposables.push(() => gt.dispose());
   }
 
-  // 3. Tactile spring press on primary & secondary buttons
+  // 4. Magnetic primary CTA button (pointerFollow + bind + press, like Jolt's button-acid)
+  if (primaryCtaRegion.value && primaryCtaBtn.value) {
+    const magnet = motion.pointerFollow(primaryCtaRegion.value, {
+      range: { x: [-8, 8], y: [-5, 5] },
+      spring: { stiffness: 180, damping: 16 },
+    });
+    const bindMagnet = motion.bind(primaryCtaBtn.value, { x: magnet.x, y: magnet.y });
+    const obsBtn = motion.observeGeometry(primaryCtaBtn.value);
+    disposables.push(() => {
+      obsBtn.dispose();
+      bindMagnet.dispose();
+      magnet.dispose();
+    });
+  }
+
+  // 5. Tactile spring press on all CTA buttons
   const ctaButtons = Array.from(
     root.value.querySelectorAll<HTMLElement>('.ota-btn-primary, .ota-btn-secondary'),
   );
   ctaButtons.forEach((btn) => {
-    const p = motion.press(btn, { scale: 0.96 }, { type: 'spring', stiffness: 520, damping: 28 });
+    const p = motion.press(btn, { scale: 0.94 }, { transition: 'snappy' });
     disposables.push(() => p.dispose());
   });
 
-  // 4. Magnetic 3D tilt on Hero Telemetry Stage via Jolt pointerFollow + bind
+  // 6. Hero Telemetry Stage: dramatic entrance + 3D tilt via pointerFollow + pulsing live dot
   if (heroStage.value) {
+    motion.animate(
+      heroStage.value,
+      { opacity: [0, 1], y: [36, 0], scale: [0.94, 1] },
+      { type: 'spring', stiffness: 220, damping: 22, delay: 180 },
+    );
     const follow = motion.pointerFollow(heroStage.value, {
       coordinates: 'normalized',
-      range: { x: [-5, 5], y: [-4, 4] },
-      spring: { stiffness: 180, damping: 22 },
+      range: { x: [-6, 6], y: [-5, 5] },
+      spring: { stiffness: 160, damping: 18 },
     });
     const binding = motion.bind(heroStage.value, {
       rotateY: follow.x,
@@ -362,32 +401,65 @@ useMotion((motion) => {
     });
   }
 
-  // 5. Animated SVG signal wire inside Hero Stage via Jolt drawPath
+  // 7. Continuous pulsing live telemetry dots
+  const liveDots = Array.from(root.value.querySelectorAll<HTMLElement>('.ota-live-dot'));
+  if (liveDots.length > 0) {
+    motion.animate(
+      liveDots,
+      { scale: [1, 1.7, 1], opacity: [1, 0.4, 1] },
+      { duration: 1900, ease: 'easeInOut', repeat: Infinity },
+    );
+  }
+
+  // 8. Continuous animated SVG signal wires inside Hero Stage via Jolt drawPath
   const heroWires = Array.from(root.value.querySelectorAll<SVGPathElement>('.hero-wire'));
-  heroWires.forEach((wire, i) => {
-    const drawer = motion.drawPath(wire, { progress: 0 });
-    drawer.animate(1, { type: 'spring', stiffness: 140, damping: 24, delay: 160 + i * 140 });
-    disposables.push(() => drawer.dispose());
+  const wireDrawers = heroWires.map((wire) => motion.drawPath(wire, { progress: 0 }));
+  const runWireWave = () => {
+    wireDrawers.forEach((drawer, i) => {
+      drawer.set(0);
+      drawer.animate(1, {
+        duration: 720,
+        ease: 'easeInOut',
+        delay: i * 260,
+      });
+    });
+  };
+  runWireWave();
+  const wireInterval = setInterval(runWireWave, 4200);
+  disposables.push(() => {
+    clearInterval(wireInterval);
+    wireDrawers.forEach((d) => d.dispose());
   });
 
-  // 6. Rolling verified metrics via Jolt rollTo
-  if (mScenarios.value)
-    motion.rollTo(mScenarios.value, 8, { duration: 700, delay: 180, tabular: true });
-  if (mPlatforms.value)
-    motion.rollTo(mPlatforms.value, 2, { duration: 540, delay: 240, tabular: true });
-  if (mTests.value) motion.rollTo(mTests.value, 46, { duration: 840, delay: 300, tabular: true });
-  if (mForks.value) motion.rollTo(mForks.value, 0, { duration: 480, delay: 360, tabular: true });
+  // 9. Animated rolling metrics via Jolt rollTo (starting from 0 -> target)
+  if (mScenarios.value) {
+    motion.rollTo(mScenarios.value, 8, { duration: 920, bounce: 0.25, delay: 200, tabular: true });
+  }
+  if (mPlatforms.value) {
+    motion.rollTo(mPlatforms.value, 2, { duration: 760, bounce: 0.25, delay: 300, tabular: true });
+  }
+  if (mTests.value) {
+    motion.rollTo(mTests.value, 46, { duration: 1050, bounce: 0.2, delay: 380, tabular: true });
+  }
+  if (mForks.value) {
+    motion.rollTo(mForks.value, 0, { duration: 640, bounce: 0.2, delay: 460, tabular: true });
+  }
 
-  // 7. Scroll-triggered staggered reveals via Jolt viewportEnter
+  // 10. Scroll-triggered staggered reveals via Jolt viewportEnter
   const revealGroups = ['.ota-pillar-card', '.ota-catalog-card', '.ota-proof-row'];
   for (const selector of revealGroups) {
     const targets = Array.from(root.value.querySelectorAll<HTMLElement>(selector));
     if (targets.length > 0) {
+      motion.set(targets, { y: 0 });
+      targets.forEach((el) => {
+        const obs = motion.observeGeometry(el);
+        disposables.push(() => obs.dispose());
+      });
       const vp = motion.viewportEnter(targets, {
-        keyframes: { opacity: [0, 1], y: [22, 0] },
-        transition: { type: 'spring', stiffness: 300, damping: 28, stagger: { each: 55 } },
+        keyframes: { opacity: [0, 1], y: [38, 0], scale: [0.97, 1] },
+        transition: { duration: 680, ease: 'easeOut', stagger: 70 },
         once: true,
-        threshold: 0.12,
+        threshold: 0.08,
       });
       disposables.push(() => vp.dispose());
     }
@@ -398,7 +470,7 @@ useMotion((motion) => {
 </script>
 
 <template>
-  <div ref="root">
+  <div ref="root" :data-jolt-ready="ready">
     <!-- Hero -->
     <section class="ota-hero">
       <div class="ota-shell">
@@ -413,10 +485,14 @@ useMotion((motion) => {
               }}
             </span>
 
-            <h1 class="hero-enter">
-              {{ pt ? 'OTA assinado para NativeScript' : 'Signed OTA updates for NativeScript' }}
-              <span ref="headlineAccent" class="ota-hero-accent">
-                {{ pt ? 'sem fork de runtime.' : 'without forking the runtime.' }}
+            <h1>
+              <span class="hero-line" style="display: block">
+                {{ pt ? 'OTA assinado para NativeScript' : 'Signed OTA updates for NativeScript' }}
+              </span>
+              <span class="hero-line" style="display: block">
+                <span ref="headlineAccent" class="ota-hero-accent">
+                  {{ pt ? 'sem fork de runtime.' : 'without forking the runtime.' }}
+                </span>
               </span>
             </h1>
 
@@ -428,8 +504,12 @@ useMotion((motion) => {
               }}
             </p>
 
-            <div class="ota-cta-row hero-enter">
-              <a class="ota-btn-primary" :href="`${prefix}/guide/integration-guide`">
+            <div ref="primaryCtaRegion" class="ota-cta-row hero-enter">
+              <a
+                ref="primaryCtaBtn"
+                class="ota-btn-primary"
+                :href="`${prefix}/guide/integration-guide`"
+              >
                 {{ pt ? 'Começar integração →' : 'Start integrating →' }}
               </a>
               <a class="ota-btn-secondary" :href="`${prefix}/guide/validation`">
@@ -442,29 +522,33 @@ useMotion((motion) => {
 
             <div class="ota-metrics-strip hero-enter">
               <div class="ota-metric-card">
-                <div class="ota-metric-value"><span ref="mScenarios">8</span>/8</div>
+                <div class="ota-metric-value">
+                  <span ref="mScenarios" class="ota-roll-num">0</span>/8
+                </div>
                 <div class="ota-metric-label">
                   {{ pt ? 'Cenários release' : 'Release scenarios' }}
                 </div>
               </div>
               <div class="ota-metric-card">
-                <div class="ota-metric-value"><span ref="mPlatforms">2</span></div>
+                <div class="ota-metric-value">
+                  <span ref="mPlatforms" class="ota-roll-num">0</span>
+                </div>
                 <div class="ota-metric-label">iOS 9.1 · Android 9.1 R8</div>
               </div>
               <div class="ota-metric-card">
-                <div class="ota-metric-value"><span ref="mTests">46</span></div>
+                <div class="ota-metric-value"><span ref="mTests" class="ota-roll-num">0</span></div>
                 <div class="ota-metric-label">
                   {{ pt ? 'Testes unitários & CLI' : 'Unit & CLI tests' }}
                 </div>
               </div>
               <div class="ota-metric-card">
-                <div class="ota-metric-value"><span ref="mForks">0</span></div>
+                <div class="ota-metric-value"><span ref="mForks" class="ota-roll-num">0</span></div>
                 <div class="ota-metric-label">{{ pt ? 'Forks de runtime' : 'Runtime forks' }}</div>
               </div>
             </div>
           </div>
 
-          <div ref="heroStage" class="ota-hero-stage hero-enter">
+          <div ref="heroStage" class="ota-hero-stage">
             <div class="ota-stage-header">
               <span>● ● ● &nbsp;CortexOtaBootstrapper · pre-V8</span>
               <span class="ota-nav-status verified" style="margin-left: 0">Ed25519 + SHA-256</span>
@@ -568,28 +652,27 @@ useMotion((motion) => {
                 class="hero-wire"
                 d="M124 36 H170"
                 stroke="#34e3a0"
-                stroke-width="2.5"
+                stroke-width="3"
                 stroke-linecap="round"
               />
               <path
                 class="hero-wire"
                 d="M290 36 H334"
                 stroke="#54d2f6"
-                stroke-width="2.5"
+                stroke-width="3"
                 stroke-linecap="round"
               />
               <path
                 class="hero-wire"
                 d="M394 60 C394 98, 65 98, 65 62"
                 stroke="#f5b841"
-                stroke-opacity="0.72"
-                stroke-width="2"
-                stroke-dasharray="5 4"
+                stroke-opacity="0.82"
+                stroke-width="2.5"
                 stroke-linecap="round"
               />
               <text
                 x="230"
-                y="106"
+                y="108"
                 text-anchor="middle"
                 fill="#f5b841"
                 font-size="9.5"
@@ -679,7 +762,7 @@ export function onFirstUsableScreen() {
       </div>
     </section>
 
-    <!-- Organized Docs Catalog (Jolt + Mavis style with counters and status badges) -->
+    <!-- Organized Docs Catalog -->
     <section class="ota-section">
       <div class="ota-shell">
         <div class="ota-section-head">

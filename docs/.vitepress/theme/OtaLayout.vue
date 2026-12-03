@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, provide, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, ref, watch } from 'vue';
 import { useData, useRoute } from 'vitepress';
 import DefaultTheme from 'vitepress/theme';
 import CatalogLegend from './CatalogLegend.vue';
 import DevelopmentBadge from './DevelopmentBadge.vue';
 import OrbitSignature from './OrbitSignature.vue';
 import { DOCS_VERSION } from '../navigation-status';
-import { reduceMotionKey } from './preferences';
 
 const DocsExperience = defineAsyncComponent(() => import('./DocsExperience.vue'));
 
@@ -15,9 +14,6 @@ const route = useRoute();
 const pt = computed(() => lang.value === 'pt-BR');
 const prefix = computed(() => (pt.value ? '/pt-BR' : ''));
 const menuOpen = ref(false);
-const reduced = ref(false);
-
-provide(reduceMotionKey, reduced);
 
 watch(
   () => route.path,
@@ -25,22 +21,6 @@ watch(
     menuOpen.value = false;
   },
 );
-
-onMounted(() => {
-  try {
-    reduced.value = localStorage.getItem('ota-docs-reduce-motion') === 'true';
-  } catch {
-    // ignore private browsing
-  }
-});
-
-watch(reduced, (value) => {
-  try {
-    localStorage.setItem('ota-docs-reduce-motion', String(value));
-  } catch {
-    // ignore private browsing
-  }
-});
 
 function switchLocale(event: Event) {
   const next = (event.target as HTMLSelectElement).value;
@@ -51,7 +31,7 @@ function switchLocale(event: Event) {
 </script>
 
 <template>
-  <div v-if="frontmatter.motionSite" class="ota-motion-site" :class="{ 'motion-reduced': reduced }">
+  <div v-if="frontmatter.motionSite" class="ota-motion-site">
     <a class="ota-skip-link" href="#main-content">
       {{ pt ? 'Ir para o conteúdo' : 'Skip to content' }}
     </a>
@@ -74,31 +54,46 @@ function switchLocale(event: Event) {
       </nav>
 
       <div class="ota-site-tools">
-        <label class="ota-lang-select">
-          <span class="sr-only">Language</span>
+        <label class="ota-language">
+          <svg
+            class="ota-lang-globe"
+            viewBox="0 0 24 24"
+            width="15"
+            height="15"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <path d="M2 12h20" />
+            <path
+              d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"
+            />
+          </svg>
+          <span class="sr-only">{{ pt ? 'Idioma' : 'Language' }}</span>
           <select :value="pt ? 'pt-BR' : 'en'" @change="switchLocale">
             <option value="en">EN</option>
-            <option value="pt-BR">PT-BR</option>
+            <option value="pt-BR">PT</option>
           </select>
         </label>
-        <button
-          type="button"
-          class="ota-reduce-btn"
-          :aria-pressed="reduced"
-          @click="reduced = !reduced"
-        >
-          <span class="ota-reduce-dot" :class="{ active: reduced }"></span>
-          {{ pt ? 'Reduzir motion' : 'Reduce motion' }}
-        </button>
+
         <a
-          class="ota-gh-link"
+          class="ota-nav-github"
           href="https://github.com/getcortexlabs/ota-nativescript"
           target="_blank"
           rel="noopener noreferrer"
-          aria-label="GitHub"
+          aria-label="ota-nativescript on GitHub"
         >
-          GitHub ↗
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true">
+            <path
+              d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.87c-2.78.6-3.37-1.18-3.37-1.18-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.64-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.99 1.03-2.69-.11-.26-.45-1.28.1-2.66 0 0 .84-.27 2.75 1.03A9.6 9.6 0 0 1 12 6.84c.85 0 1.71.11 2.51.34 1.91-1.3 2.75-1.03 2.75-1.03.55 1.38.21 2.4.1 2.66.64.7 1.03 1.6 1.03 2.69 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"
+            />
+          </svg>
         </a>
+
         <button
           type="button"
           class="ota-menu-toggle"

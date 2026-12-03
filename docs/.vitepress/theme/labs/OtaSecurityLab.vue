@@ -191,41 +191,41 @@ const scenarios = computed<
 
 const active = computed(() => scenarios.value[selected.value]);
 
-const { getRuntime } = useMotion((motion) => {
+const { ready, getRuntime } = useMotion((motion) => {
   if (!root.value) return;
   const buttons = Array.from(root.value.querySelectorAll<HTMLElement>('.ota-pill-btn'));
   const handles = buttons.map((btn) =>
-    motion.press(btn, { scale: 0.96 }, { type: 'spring', stiffness: 520, damping: 28 }),
+    motion.press(btn, { scale: 0.94 }, { transition: 'snappy' }),
   );
-  animateScenario();
+  animateScenario(false);
   return () => handles.forEach((h) => h.dispose());
 });
 
-function animateScenario() {
+function animateScenario(celebrate = true) {
   const motion = getRuntime();
   if (!motion || !root.value) return;
 
   const gateCards = Array.from(root.value.querySelectorAll<HTMLElement>('.sec-gate'));
   motion.animate(
     gateCards,
-    { opacity: [0.35, 1], y: [10, 0] },
-    { type: 'spring', stiffness: 340, damping: 26, stagger: { each: 70 } },
+    { opacity: [0.25, 1], y: [18, 0], scale: [0.96, 1] },
+    { type: 'spring', stiffness: 320, damping: 24, stagger: { each: 75 } },
   );
 
   const failedCard = root.value.querySelector<HTMLElement>('.sec-gate.fail');
   if (failedCard) {
     motion.animate(
       failedCard,
-      { x: [0, -9, 8, -5, 3, 0] },
-      { duration: 420, ease: 'easeOut', delay: 140 },
+      { x: [0, -14, 12, -9, 6, -3, 0] },
+      { duration: 480, ease: 'easeOut', delay: 160 },
     );
   }
 
   if (outcomeEl.value) {
-    motion.reveal(outcomeEl.value, { duration: 300 });
-    if (!active.value.errorCode && !motion.reducedMotion()) {
+    motion.reveal(outcomeEl.value, { from: { x: 0, y: 10 }, duration: 320 });
+    if (celebrate && !active.value.errorCode && !motion.reducedMotion()) {
       motion.confetti(outcomeEl.value, {
-        count: 18,
+        count: 22,
         colors: ['#34e3a0', '#54d2f6', '#eaf0ec'],
       });
     }
@@ -234,12 +234,12 @@ function animateScenario() {
 
 watch(selected, async () => {
   await nextTick();
-  animateScenario();
+  animateScenario(true);
 });
 </script>
 
 <template>
-  <div ref="root" class="ota-lab">
+  <div ref="root" class="ota-lab" :data-jolt-ready="ready">
     <div class="ota-lab-head">
       <div class="ota-lab-title">
         <span class="ota-lab-kicker">Jolt Fault Lab</span>

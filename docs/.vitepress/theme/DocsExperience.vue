@@ -30,8 +30,8 @@ const { ready } = useMotion((motion) => {
   if (title) {
     motion.animate(
       title,
-      { opacity: [0, 1], y: [16, 0] },
-      { type: 'spring', stiffness: 320, damping: 28 },
+      { opacity: [0, 1], y: [26, 0] },
+      { type: 'spring', stiffness: 260, damping: 24 },
     );
   }
 
@@ -39,29 +39,46 @@ const { ready } = useMotion((motion) => {
   if (lead) {
     motion.animate(
       lead,
-      { opacity: [0, 1], y: [10, 0] },
-      { duration: 420, ease: 'easeOut', delay: 75 },
+      { opacity: [0, 1], y: [14, 0] },
+      { duration: 520, ease: 'easeOut', delay: 90 },
     );
   }
 
   if (badgeEl.value) {
-    motion.symbolEffect(badgeEl.value, 'bounce', { speed: 1.1 });
+    motion.symbolEffect(badgeEl.value, 'bounce', { speed: 1.0 });
+  }
+
+  const headings = Array.from(docPage.querySelectorAll<HTMLElement>('.vp-doc h2'));
+  let vpHandle: { dispose(): void } | undefined;
+  if (headings.length > 0) {
+    vpHandle = motion.viewportEnter(headings, {
+      keyframes: { opacity: [0, 1], y: [20, 0] },
+      transition: { duration: 480, ease: 'easeOut' },
+      threshold: 0.1,
+      once: true,
+    });
   }
 
   const progressBar = root.value?.querySelector<HTMLElement>('.doc-reading-progress');
+  let scrollHandle: { dispose(): void } | undefined;
   if (progressBar) {
-    motion.scrollLinked(
+    scrollHandle = motion.scrollLinked(
       document,
       progressBar,
       { scaleX: [0.001, 1] },
       { range: { element: docPage, start: 'start end', end: 'end end' } },
     );
   }
+
+  return () => {
+    vpHandle?.dispose();
+    scrollHandle?.dispose();
+  };
 });
 </script>
 
 <template>
-  <div ref="root" class="doc-experience" :data-jolt-doc-ready="ready">
+  <div ref="root" class="doc-experience" :data-jolt-ready="ready">
     <div class="doc-context">
       <div class="doc-crumbs">
         <a :href="`${prefix}/guide/`">{{ pt ? 'MANUAL OTA' : 'THE OTA MANUAL' }}</a>
