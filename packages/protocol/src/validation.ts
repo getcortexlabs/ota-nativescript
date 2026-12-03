@@ -5,6 +5,7 @@ import {
   type BinaryIdentity,
   type BootSource,
   type BootState,
+  type EmbeddedOtaConfig,
   type ManifestFileEntry,
   type OtaLifecycleEvent,
   type PendingLaunch,
@@ -563,11 +564,22 @@ export function validateBootState(input: unknown): BootState {
     assertReleaseId(id, OTA_ERROR_CODES.STATE_INVALID, `failedReleaseIds[${i}]`),
   );
 
+  const stagedRollbackToEmbedded =
+    obj.stagedRollbackToEmbedded === undefined
+      ? false
+      : typeof obj.stagedRollbackToEmbedded === 'boolean'
+        ? obj.stagedRollbackToEmbedded
+        : fail(
+            OTA_ERROR_CODES.STATE_INVALID,
+            'stagedRollbackToEmbedded must be a boolean when provided',
+          );
+
   return {
     schemaVersion: BOOT_STATE_SCHEMA_VERSION,
     binary: validateBinaryIdentity(obj.binary),
     confirmedReleaseId,
     stagedReleaseId,
+    stagedRollbackToEmbedded,
     pendingLaunch,
     maxLaunchAttempts: assertPositiveInt(
       obj.maxLaunchAttempts,
@@ -582,6 +594,128 @@ export function validateBootState(input: unknown): BootState {
     failedReleaseIds,
     lastRecovery,
   };
+}
+
+const FORBIDDEN_CONFIG_KEYS = new Set([
+  'privateKey',
+  'privateKeys',
+  'signingKey',
+  'signingPrivateKey',
+  'publishToken',
+  'apiSecret',
+  'secret',
+]);
+
+export function assertUrlAllowed(url: string, allowInsecureHttp = false): void {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    fail(OTA_ERROR_CODES.CONFIG_INVALID, `Invalid URL: ${url}`);
+  }
+  if (parsed.protocol === 'https:') {
+    return;
+  }
+  if (parsed.protocol === 'http:' && allowInsecureHttp) {
+    return;
+  }
+  fail(
+    OTA_ERROR_CODES.INSECURE_URL,
+    `Refusing non-HTTPS URL "${url}" (set allowInsecureHttp: true only for local testing)`,
+    { url },
+  );
+}
+
+export function validateEmbeddedOtaConfig(input: unknown): EmbeddedOtaConfig {
+  const obj = assertRecord(input, OTA_ERROR_CODES.CONFIG_INVALID, 'otaConfig');
+
+  for (const key of Object.keys(obj)) {
+    if (FORBIDDEN_CONFIG_KEYS.has(key)) {
+      fail(
+        OTA_ERROR_CODES.CONFIG_INVALID,
+        `Embedded OTA config must never contain secret field "${key}"`,
+      );
+    }
+  }
+
+  const allowInsecureHttp =
+    obj.allowInsecureHttp === undefined
+      ? false
+      : typeof obj.allowInsecureHttp === 'boolean'
+        ? obj.allowInsecureHttp
+        : fail(OTA_ERROR_CODES.CONFIG_INVALID, 'allowInsecureHttp must be a boolean');
+
+  const appId = assertNonEmptyString(obj.appId, OTA_ERROR_CODES.CONFIG_INVALID, 'appId');
+  const endpoint = assertHttpUrl(obj.endpoint, OTA_ERROR_CODES.CONFIG_INVALID, 'endpoint');
+  assertUrlAllowed(endpoint, allowInsecureHttp);
+
+  let eventsEndpoint: string | undefined;
+  if (obj.eventsEndpoint !== undefined) {
+    eventsEndpoint = assertHttpUrl(
+      obj.eventsEndpoint,
+      OTA_ERROR_CODES.CONFIG_INVALID,
+      'eventsEndpoint',
+    );
+    assertUrlAllowed(eventsEndpoint, allowInsecureHttp);
+  }
+
+  const channel = assertNonEmptyString(obj.channel, OTA_ERROR_CODES.CONFIG_INVALID, 'channel');
+  const runtimeContract = assertNonEmptyString(
+    obj.runtimeContract,
+    OTA_ERROR_CODES.CONFIG_INVALID,
+    'runtimeContract',
+  );
+
+  const rawKeys = assertRecord(obj.publicKeys, OTA_ERROR_CODES.CONFIG_INVALID, 'publicKeys');
+  const keyIds = Object.keys(rawKeys);
+  if (keyIds.length === 0) {
+    fail(
+      OTA_ERROR_CODES.CONFIG_INVALID,
+      'publicKeys must contain at least one trusted Ed25519 key',
+    );
+  }
+  const publicKeys: Record<string, string> = {};
+  for (const keyId of keyIds) {
+    if (keyId.trim().length === 0) {
+      fail(OTA_ERROR_CODES.CONFIG_INVALID, 'publicKeys keyId must be a non-empty string');
+    }
+    const rawVal = assertNonEmptyString(
+      rawKeys[keyId],
+      OTA_ERROR_CODES.CONFIG_INVALID,
+      `publicKeys["${keyId}"]`,
+    );
+    const decodedLen = decodedBase64ByteLength(rawVal);
+    if (decodedLen !== 32) {
+      fail(
+        OTA_ERROR_CODES.CONFIG_INVALID,
+        `publicKeys["${keyId}"] must be a base64-encoded 32-byte raw Ed25519 public key (got ${String(decodedLen)} bytes)`,
+      );
+    }
+    publicKeys[keyId] = rawVal;
+  }
+
+  const maxLaunchAttempts =
+    obj.maxLaunchAttempts === undefined
+      ? 1
+      : assertPositiveInt(
+          obj.maxLaunchAttempts,
+          OTA_ERROR_CODES.CONFIG_INVALID,
+          'maxLaunchAttempts',
+        );
+
+  const config: EmbeddedOtaConfig = {
+    appId,
+    endpoint,
+    channel,
+    runtimeContract,
+    publicKeys,
+    allowInsecureHttp,
+    maxLaunchAttempts,
+  };
+  if (eventsEndpoint !== undefined) {
+    config.eventsEndpoint = eventsEndpoint;
+  }
+  return config;
 }
 
 export function validateLifecycleEvent(input: unknown): OtaLifecycleEvent {

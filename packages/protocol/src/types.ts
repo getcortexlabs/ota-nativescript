@@ -116,11 +116,23 @@ export interface BootState {
   binary: BinaryIdentity;
   confirmedReleaseId: string | null;
   stagedReleaseId: string | null;
+  stagedRollbackToEmbedded?: boolean;
   pendingLaunch: PendingLaunch | null;
   maxLaunchAttempts: number;
   lastDirectiveSeq: number;
   failedReleaseIds: string[];
   lastRecovery: RecoveryInfo | null;
+}
+
+export interface EmbeddedOtaConfig {
+  appId: string;
+  endpoint: string;
+  eventsEndpoint?: string;
+  channel: string;
+  runtimeContract: string;
+  publicKeys: Record<string, string>;
+  allowInsecureHttp?: boolean;
+  maxLaunchAttempts?: number;
 }
 
 export type OtaLifecycleEventType =

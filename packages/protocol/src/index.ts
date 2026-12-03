@@ -9,6 +9,7 @@ export type {
   BootSource,
   BootState,
   DownloadCompletedEvent,
+  EmbeddedOtaConfig,
   ManifestFileEntry,
   OtaLifecycleEvent,
   OtaLifecycleEventType,
@@ -42,7 +43,9 @@ export {
 export {
   assertDirectiveFreshness,
   assertManifestCompatible,
+  assertUrlAllowed,
   validateBootState,
+  validateEmbeddedOtaConfig,
   validateLifecycleEvent,
   validateRelativeBundlePath,
   validateReleaseManifest,
@@ -54,3 +57,13 @@ export {
   validateUpdateDirective,
 } from './validation.js';
 export type { ExpectedBinaryContract } from './validation.js';
+
+export {
+  applyMarkReady,
+  computeRetainedReleaseIds,
+  createDefaultBootState,
+  resolveBootDecision,
+  stageReleaseCandidate,
+  stageRollbackToEmbedded,
+} from './state-machine.js';
+export type { BootDecision, BootResolutionResult } from './state-machine.js';
