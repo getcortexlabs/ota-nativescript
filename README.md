@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/getcortexlabs/ota-nativescript/issues/1">Roadmap (#1)</a> · <a href="./SUPPORT_MATRIX.md">Support matrix</a> · <a href="https://github.com/getcortexlabs/ota-nativescript/milestones">Milestones</a> · <a href="https://github.com/getcortexlabs/ota-nativescript/issues">Issues</a>
+  <a href="https://ota-ns.getcortexlabs.com/guide/">Documentation</a> · <a href="https://github.com/getcortexlabs/ota-nativescript/issues/1">Roadmap (#1)</a> · <a href="./SUPPORT_MATRIX.md">Support matrix</a> · <a href="https://github.com/getcortexlabs/ota-nativescript/milestones">Milestones</a>
 </p>
 
 ```ts

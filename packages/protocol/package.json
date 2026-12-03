@@ -3,6 +3,30 @@
   "version": "0.1.0-alpha.0",
   "description": "Signed manifest schema, update check contract, canonical serialization, and error codes for ota-nativescript.",
   "license": "MIT",
+  "author": "Rafael Augusto <rafael@getcortexlabs.com>",
+  "homepage": "https://ota-ns.getcortexlabs.com/guide/protocol",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/getcortexlabs/ota-nativescript.git",
+    "directory": "packages/protocol"
+  },
+  "bugs": {
+    "url": "https://github.com/getcortexlabs/ota-nativescript/issues"
+  },
+  "keywords": [
+    "nativescript",
+    "ota",
+    "ed25519",
+    "manifest",
+    "protocol",
+    "cortex-labs"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -13,7 +37,9 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",

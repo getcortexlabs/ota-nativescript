@@ -1,0 +1,80 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Version tag to publish (e.g. v0.1.0-alpha.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          registry-url: https://registry.npmjs.org
+
+      - run: npm ci
+      - run: npm run check
+      - run: npm run docs:build
+
+      - name: Verify package versions match tag
+        run: |
+          EXPECTED="${TAG#v}"
+          for pkg in packages/protocol/package.json packages/ota-nativescript/package.json packages/ota-cli/package.json; do
+            ACTUAL="$(node -p "require('./$pkg').version")"
+            if [ "$ACTUAL" != "$EXPECTED" ]; then
+              echo "Version mismatch in $pkg: expected $EXPECTED, got $ACTUAL"
+              exit 1
+            fi
+          done
+
+      - name: Publish workspace packages in dependency order
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          EXPECTED="${TAG#v}"
+          CHANNEL="latest"
+          case "$EXPECTED" in
+            *-alpha.*) CHANNEL="alpha" ;;
+            *-beta.*) CHANNEL="beta" ;;
+            *-rc.*) CHANNEL="rc" ;;
+          esac
+
+          for ws in @getcortexlabs/ota-protocol @getcortexlabs/ota-nativescript @getcortexlabs/ota-cli; do
+            if npm view "${ws}@${EXPECTED}" version >/dev/null 2>&1; then
+              echo "Skipping ${ws}@${EXPECTED} (already published)"
+            else
+              echo "Publishing ${ws}@${EXPECTED} (tag=${CHANNEL})"
+              npm publish --workspace "$ws" --access public --tag "$CHANNEL"
+            fi
+
+            # Keep `latest` pointing at the first prerelease until a stable release exists.
+            if [ "$CHANNEL" != "latest" ]; then
+              CURRENT_LATEST="$(npm dist-tag ls "$ws" 2>/dev/null | awk -F': ' '/^latest:/{print $2}' || true)"
+              if [ -z "$CURRENT_LATEST" ] || echo "$CURRENT_LATEST" | grep -q '-'; then
+                npm dist-tag add "${ws}@${EXPECTED}" latest
+              fi
+            fi
+          done
