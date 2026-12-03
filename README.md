@@ -1,28 +1,174 @@
-# ota-nativescript
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/mark-dark.svg">
+    <img src="./.github/assets/mark-light.svg" alt="ota-nativescript" width="56">
+  </picture>
+</p>
 
-Over-the-air (OTA) update SDK and packaging tooling for NativeScript. Designed for signed JavaScript and asset bundles, per-platform runtime compatibility checks, and automatic offline rollback on failed startup.
+<h1 align="center">ota-nativescript</h1>
 
-## Workspace layout
+<p align="center">
+  Signed over-the-air updates for <a href="https://nativescript.org">NativeScript</a>: native boot selection, runtime compatibility checks and offline crash rollback.
+</p>
 
-| Package                                                         | Role                                                                                                                 |
-| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `packages/protocol` (`@getcortexlabs/ota-protocol`)             | Versioned manifest and directive schemas, canonical JSON serialization, validators, boot state types and error codes |
-| `packages/ota-nativescript` (`@getcortexlabs/ota-nativescript`) | NativeScript plugin containing the native iOS/Android boot selectors, TypeScript SDK API and CLI build hooks         |
-| `packages/ota-cli` (`@getcortexlabs/ota-cli`)                   | Key generation, runtime contract fingerprinting, bundle packaging, signing, verification and local fixture server    |
+<p align="center">
+  <a href="https://github.com/getcortexlabs/ota-nativescript/actions/workflows/ci.yml"><img src="https://github.com/getcortexlabs/ota-nativescript/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/github/license/getcortexlabs/ota-nativescript" alt="MIT license"></a>
+</p>
 
-## Initial support target
+<p align="center">
+  <a href="https://github.com/getcortexlabs/ota-nativescript/issues/1">Roadmap (#1)</a> · <a href="./SUPPORT_MATRIX.md">Support matrix</a> · <a href="https://github.com/getcortexlabs/ota-nativescript/milestones">Milestones</a> · <a href="https://github.com/getcortexlabs/ota-nativescript/issues">Issues</a>
+</p>
 
-See [SUPPORT_MATRIX.md](./SUPPORT_MATRIX.md) for the exact pinned runtime, bundler and platform scope for v0.1.
+```ts
+import { getBootInfo, markReady } from '@getcortexlabs/ota-nativescript';
+
+// Call once the first usable screen has mounted (never gate on network reachability).
+export function onAppUsable() {
+  const boot = getBootInfo();
+  markReady();
+
+  if (boot?.lastRecovery) {
+    console.warn('Recovered from failed release:', boot.lastRecovery.failedReleaseId);
+  }
+}
+```
+
+Shipping JavaScript over the air in NativeScript breaks in three specific ways when treated like a file copy:
+
+1. **Broken updates cannot recover themselves.** If a new bundle throws on its first import, JavaScript recovery code never executes. Bundle selection and launch-attempt accounting have to run in native code before V8 boots.
+2. **Asset paths and runtime extraction collide.** On Android, `@nativescript/core`'s `knownFolders.currentApp()` resolves to `files/app`, while `RuntimeHelper` wipes `files/app` when the APK changes. Overwriting `files/app` in place destroys the embedded fallback; loading JS from another folder without aligning `files/app` serves stale `~/...` assets alongside new code.
+3. **"I only edited TypeScript" is not a compatibility guarantee.** NativeScript generates platform metadata and native bindings during the binary build. A new JS bundle that calls a native API or registers a native subclass absent from the installed binary fails at runtime.
+
+`ota-nativescript` addresses those directly. Minimal native bootstrappers on iOS and Android select the active bundle before V8 starts, without forking `@nativescript/ios` or `@nativescript/android` and without hand-editing generated `platforms/` folders. Bundles are staged atomically as complete, Ed25519-signed packages verified against a per-platform runtime contract, activated on the next full process launch, and rolled back offline if startup fails before `markReady()`.
+
+The SDK stays independent of any specific UI library or hosting backend. It speaks a server-agnostic HTTP contract tested locally via a fixture server; [Orbit](https://github.com/getcortexlabs/orbit-docs) integration and Mavis CLI setup come separately once the on-device SDK holds on release builds.
+
+**Current status (M0 complete).** The workspace, versioned signed manifest protocol (`@getcortexlabs/ota-protocol`), and native iOS and Android bootstrappers are implemented and verified on real release builds: `@nativescript/ios` `9.1.1` on iOS 26.2 Simulator ([#4](https://github.com/getcortexlabs/ota-nativescript/issues/4)) and `@nativescript/android` `9.1.3` on Android 16 / API 36 with R8 `minifyEnabled true` ([#5](https://github.com/getcortexlabs/ota-nativescript/issues/5)). M1 ([#6](https://github.com/getcortexlabs/ota-nativescript/issues/6)–[#10](https://github.com/getcortexlabs/ota-nativescript/issues/10)) adds client-side Ed25519 + SHA-256 verification, isolated background downloads, storage GC, binary-upgrade tests and the full TypeScript update client. Follow progress in [#1](https://github.com/getcortexlabs/ota-nativescript/issues/1).
+
+## How it works
+
+### Native pre-boot selection
+
+Both platforms keep the store-shipped embedded bundle immutable, preserve the last confirmed working OTA release alongside it, and persist state atomically in `state.json` before starting V8.
+
+| Platform                                    | Hook point                                                                                                                                                               | Storage root                                                                         | Bundle switching                                                                                                                                                                                 |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **iOS** (`@nativescript/ios` 9.1.1)         | `NS_SWIFTUI_BOOT = 1` in plugin `build.xcconfig` suppresses `internal/main.m`; `CortexOtaMain.m` calls `CortexOtaBootstrapper` before `NativeScript.runMainApplication`. | `Library/Application Support/com.getcortexlabs.ota` (`NSURLIsExcludedFromBackupKey`) | Passes the selected release directory (or `Bundle.main.resourcePath`) as `Config.BaseDir`.                                                                                                       |
+| **Android** (`@nativescript/android` 9.1.3) | `OtaAndroidPlugin` registered via `com.tns.internal.Plugin` meta-data, invoked by `RuntimeHelper.initRuntime` before asset extraction and V8 init.                       | `context.getFilesDir()/ota` (private internal storage)                               | Extracts APK `assets/app` into `files/ota/embedded/app`, keeps OTA releases under `files/ota/releases/<id>/app`, and switches `files/app` via atomic POSIX symlink (`Os.symlink` + `Os.rename`). |
+
+Because `Config.BaseDir` on iOS and the `files/app` symlink on Android align the runtime root with `knownFolders.currentApp()`, entry modules (`.mjs`/`.js`), dynamic Webpack chunks, web workers and `~/...` assets all resolve from the same active release directory without mixing files across versions.
+
+### Crash recovery loop
+
+```text
+cold launch (native, before V8)
+  ├── binary build or runtimeContract changed?
+  │     └── reset OTA pointers -> boot immutable embedded bundle
+  ├── pendingLaunch already set from a prior unconfirmed boot?
+  │     ├── attempts >= maxLaunchAttempts -> blocklist releaseId,
+  │     │   record lastRecovery -> boot lastConfirmed OTA (or embedded)
+  │     └── attempts < maxLaunchAttempts  -> increment attempts -> retry candidate
+  ├── stagedReleaseId ready and valid on disk?
+  │     └── set pendingLaunch (attempts = 1) -> boot candidate
+  ├── confirmedReleaseId valid on disk?
+  │     └── boot confirmed OTA release
+  └── fallback -> boot immutable embedded bundle
+```
+
+Calling `markReady()` after the first usable screen mounts promotes a pending candidate to `confirmedReleaseId` and clears `pendingLaunch` atomically. Neither `markReady()` nor recovery requires network access.
+
+**Explicit limits.** Absence of `markReady()` cannot tell a crash apart from a user force-closing the app mid-startup, so retry counts stay conservative. Rolling back JavaScript also cannot revert local SQLite schema changes or persisted preferences; OTA releases must keep local storage changes backward-compatible with the previous release.
+
+### Three-part verification
+
+Before a downloaded bundle can be staged (M1, [#7](https://github.com/getcortexlabs/ota-nativescript/issues/7)), the client checks three separate properties:
+
+1. **Integrity:** every file in the manifest inventory is present, matches its exact byte size and SHA-256 digest, and contains no path traversal, symlinks or extra files.
+2. **Authenticity:** the canonical manifest and server directive signatures verify under Ed25519 against public keys embedded in the binary (indexed by `keyId` for key rotation). Private keys never enter the app.
+3. **Compatibility:** `appId`, `platform`, `targetBuild`, `runtimeContract` and `protocolVersion` match the installed binary.
+
+## Protocol
+
+The wire protocol in [`packages/protocol`](./packages/protocol) separates three concepts:
+
+- **Release manifest** — an immutable, signed description of every file in a bundle (`protocolVersion`, `appId`, `platform`, `targetBuild`, `runtimeContract`, `releaseId`, `entry`, `createdAt`, `files`).
+- **Update directive** — a signed server decision (`update` or `rollback_to_embedded`) carrying a monotonic `directiveSeq`. Rolling back from `ota-105` (`directiveSeq: 12`) to `ota-104` issues a newer directive (`directiveSeq: 13`) pointing at `ota-104`, so rollbacks never require accepting replayed directives.
+- **Local activation** — the on-device `BootState` persisted in `state.json`.
+
+Signatures cover domain-separated canonical JSON (`ota-nativescript:manifest:v1\n` and `ota-nativescript:directive:v1\n`) with RFC 8785 lexicographical key sorting. Cross-platform golden Ed25519 vectors live in [`packages/protocol/test/vectors.json`](./packages/protocol/test/vectors.json).
+
+```ts
+import {
+  assertDirectiveFreshness,
+  assertManifestCompatible,
+  encodeManifestSigningPayload,
+  validateSignedDirective,
+  validateSignedManifest,
+} from '@getcortexlabs/ota-protocol';
+
+const { directive } = validateSignedDirective(rawDirective);
+assertDirectiveFreshness(directive, lastAppliedSeq);
+
+const { manifest } = validateSignedManifest(rawManifest);
+const signingPayload = encodeManifestSigningPayload(manifest);
+
+assertManifestCompatible(manifest, {
+  appId: 'com.getcortexlabs.example',
+  platform: 'ios',
+  targetBuild: '42',
+  runtimeContract: 'ios-rc-8f4e2a1b',
+});
+```
+
+## What can ship over the air
+
+Technical eligibility is separate from App Store and Google Play review rules. Interpreted JavaScript and updatable assets stay within the capabilities already compiled into the installed binary; native changes go through normal store releases.
+
+| Change                                                                                 | OTA eligible?                                                                                                        |
+| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Bug fixes in TypeScript/JavaScript logic or state handling                             | Yes, if compatible with existing native metadata and bindings                                                        |
+| Layout, style, copy and updatable asset changes (`~/...`)                              | Yes                                                                                                                  |
+| Adding or updating a native iOS/Android SDK, Pod, Gradle dependency or permission      | No — requires a new store binary                                                                                     |
+| Upgrading `@nativescript/ios`, `@nativescript/android` or native bootstrapper code     | No — requires a new store binary                                                                                     |
+| Calling a native API or registering a native subclass missing from build-time metadata | No — requires a new store binary (checked in M2, [#11](https://github.com/getcortexlabs/ota-nativescript/issues/11)) |
+
+## Packages
+
+| Package                                                          | Role                                                                                                                                     | Status                                                                                                                                                                      |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`@getcortexlabs/ota-protocol`](./packages/protocol)             | Schemas, JCS canonical serialization, path safety, validators, `BootState`, lifecycle events and error codes                             | Delivered (M0, [#3](https://github.com/getcortexlabs/ota-nativescript/issues/3))                                                                                            |
+| [`@getcortexlabs/ota-nativescript`](./packages/ota-nativescript) | Native iOS/Android boot selectors, ProGuard rules, `getBootInfo()` / `markReady()` bridge; downloader, verification and HTTP client next | Native boot proven (M0, [#4](https://github.com/getcortexlabs/ota-nativescript/issues/4), [#5](https://github.com/getcortexlabs/ota-nativescript/issues/5)); core SDK in M1 |
+| [`@getcortexlabs/ota-cli`](./packages/ota-cli)                   | `keygen`, per-platform `fingerprint`, Webpack `pack`, offline `verify` and local fixture `serve`                                         | Scaffolded; implementation in M2 ([#11](https://github.com/getcortexlabs/ota-nativescript/issues/11), [#12](https://github.com/getcortexlabs/ota-nativescript/issues/12))   |
+| [`fixtures/boot-spike`](./fixtures/boot-spike)                   | NativeScript 9.1 Webpack 5 release-build spike exercising dynamic chunks, `~/...` assets, web workers and top-level crash rollback       | Passing on iOS 26.2 & Android 16 R8                                                                                                                                         |
+
+## Platform support
+
+`ota-nativescript` only claims support for runtime and bundler combinations verified on release builds. See [SUPPORT_MATRIX.md](./SUPPORT_MATRIX.md) for the exact pinned versions and verified native hook points.
+
+- **v0.1 target:** `@nativescript/core` 9.1.x, `@nativescript/ios` 9.x, `@nativescript/android` 9.x, Webpack 5 production `.mjs` output, iOS and Android release builds.
+- **Deferred (`stage:later`):** NativeScript 9.1 Vite / Rollup production layouts ([#15](https://github.com/getcortexlabs/ota-nativescript/issues/15)), Android V8 heap snapshots ([#16](https://github.com/getcortexlabs/ota-nativescript/issues/16)) and content-addressed asset reuse across releases ([#17](https://github.com/getcortexlabs/ota-nativescript/issues/17)).
 
 ## Development
 
 Requires Node.js >= 22.
 
-```bash
+```sh
 npm install
-npm run check
+npm run check          # format:check, build, typecheck, vitest
+npm test               # unit tests and Ed25519 golden vectors
+npm run format         # prettier --write .
 ```
 
-## Status
+To build the release boot spike locally with the [NativeScript CLI](https://docs.nativescript.org/setup/) installed:
 
-In active development. See [#1](https://github.com/getcortexlabs/ota-nativescript/issues/1) for the roadmap and release gates.
+```sh
+npm install --prefix fixtures/boot-spike
+ns build ios --release --path fixtures/boot-spike --env.production
+```
+
+For Android release builds, pass a signing keystore (`--key-store-path`, `--key-store-password`, `--key-store-alias`, `--key-store-alias-password`); `fixtures/boot-spike/App_Resources/Android/app.gradle` enables R8 minification (`minifyEnabled true`) so the plugin's keep rules are exercised on every build.
+
+## License
+
+[MIT](./LICENSE). Maintained by Rafael Augusto and [Cortex Labs](https://getcortexlabs.com/).
