@@ -62,7 +62,10 @@ function normalizeSlashPath(p: string): string {
 
 function joinUrl(baseUrl: string, relativePath: string): string {
   const normalizedBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
-  return new URL(relativePath, normalizedBase).toString();
+  return new URL(
+    relativePath.split('/').map(encodeURIComponent).join('/'),
+    normalizedBase,
+  ).toString();
 }
 
 export class StagingManager {

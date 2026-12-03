@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   OTA_ERROR_CODES,
   OtaError,
@@ -60,6 +60,8 @@ describe('CLI keygen, pack, verify and local fixture server (#12)', () => {
   const tempDirs: string[] = [];
 
   afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
     for (const dir of tempDirs.splice(0)) {
       fs.rmSync(dir, { recursive: true, force: true });
     }
@@ -183,6 +185,29 @@ describe('CLI keygen, pack, verify and local fixture server (#12)', () => {
         io,
       ),
     ).toBe(0);
+
+    vi.stubEnv('OTTO_TOKEN', 'test-token');
+    const endpoint = 'https://updates.example.com/api/publish';
+    const publish = vi.fn(async (url: URL, init: RequestInit) => {
+      expect(url.href).toBe(endpoint);
+      expect(init.redirect).toBe('error');
+      expect(init.headers).toMatchObject({ authorization: 'Bearer test-token' });
+      const payload = JSON.parse(String(init.body));
+      expect(payload.files).toHaveLength(payload.signed.manifest.files.length);
+      return Response.json({
+        releaseId: payload.signed.manifest.releaseId,
+        channel: payload.channel,
+      });
+    });
+    vi.stubGlobal('fetch', publish);
+    expect(
+      await runCli(
+        ['publish', '--bundle', outDir, '--endpoint', endpoint, '--channel', 'beta', '--json'],
+        io,
+      ),
+    ).toBe(0);
+    expect(JSON.parse(logs.pop()!)).toEqual({ releaseId: 'ota-105', channel: 'beta' });
+    expect(publish).toHaveBeenCalledOnce();
 
     // 5. Mutate a native permission -> fingerprint --baseline returns exit code 2, and pack MUST refuse by default
     write(

@@ -41,3 +41,13 @@ ota-ns verify --bundle ./dist-ota/ota-105 --config ./ota.config.json \
 ## `ota-ns serve`
 
 Inicia o servidor local HTTP/TLS com 9 modos de resposta e injeção de falha. Veja [Servidor local de falhas](/pt-BR/guide/fixture-server).
+
+## `ota-ns publish`
+
+No Otto Console, cadastre o identificador do app, fixe a chave pública de release exibida por `ota-ns keygen` e crie um token de publicação. Salve o token como `OTTO_TOKEN` no terminal ou nos secrets da CI. Envie um pacote gerado por `ota-ns pack`.
+
+```sh
+ota-ns publish --bundle ./dist-ota --endpoint https://otto.getcortexlabs.com/api/publish --channel beta
+```
+
+Escolha `beta` ou `production`. A CLI confere os arquivos do pacote antes do envio. O Otto verifica a assinatura do manifesto com a chave fixada. O servidor aceita até 32 MiB de arquivos por pacote. Repetir a mesma publicação preserva pausas e rollbacks feitos depois. Use `--json` para obter o recibo em JSON.

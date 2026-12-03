@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   HttpUpdateClient,
   OTA_ERROR_CODES,
@@ -222,14 +222,54 @@ describe('staging manager, HttpUpdateClient, GC and public SDK API (#8, #10)', (
   const tempDirs: string[] = [];
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     for (const dir of tempDirs.splice(0)) {
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });
 
+  it('sends a cold-launch receipt even when markReady precedes the first check', async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const sdk = createOtaUpdates({
+      platform: 'ios',
+      config: {
+        appId: 'com.example.desk',
+        endpoint: 'https://updates.example.com/check',
+        eventsEndpoint: 'https://updates.example.com/events',
+        channel: 'beta',
+        runtimeContract: 'ios-v1',
+        publicKeys: { test: Buffer.alloc(32).toString('base64') },
+      },
+      bootBridge: {
+        markReady: () => true,
+        getBootInfo: () => ({
+          source: 'embedded',
+          releaseId: null,
+          bundlePath: '/app',
+          binaryVersion: '1',
+          targetBuild: '1',
+          runtimeContract: 'ios-v1',
+          pendingConfirmation: false,
+          launchAttempts: 1,
+          lastRecovery: null,
+        }),
+      },
+    });
+    expect(sdk.markReady()).toBe(true);
+    await vi.waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        'https://updates.example.com/events',
+        expect.objectContaining({ body: expect.stringContaining('startup_confirmed') }),
+      ),
+    );
+  });
+
   it('downloads, verifies, atomically stages a signed release, emits events and collects garbage', async () => {
     const baseUrl = 'https://updates.example.com';
     const files = makeBundleFiles('ota-105');
+    files['assets/receipt #1.png'] = files['assets/badge.png']!;
+    delete files['assets/badge.png'];
     const manifest = buildManifest('ota-105', files);
     const reportedEvents: unknown[] = [];
 
@@ -268,7 +308,7 @@ describe('staging manager, HttpUpdateClient, GC and public SDK API (#8, #10)', (
 
       if (url.startsWith(`${baseUrl}/releases/ota-105/files/`)) {
         const rel = url.slice(`${baseUrl}/releases/ota-105/files/`.length);
-        const data = files[rel];
+        const data = files[decodeURIComponent(rel)];
         if (data) return { body: data };
       }
 

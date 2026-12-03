@@ -11,6 +11,7 @@ import {
 } from './fingerprint.js';
 import { generateEd25519Keypair } from './keygen.js';
 import { packOtaBundle } from './pack.js';
+import { publishPackedBundle } from './publish.js';
 import { FIXTURE_SERVER_MODES, startFixtureServer, type FixtureServerMode } from './serve.js';
 import { verifyPackedBundle } from './verify.js';
 
@@ -107,6 +108,8 @@ Usage:
               [--project <dir>] [--bundle-dir <dir>] [--baseline <path>]
               [--app-id <id>] [--target-build <build>] [--runtime-contract <rc>]
               [--allow-drift] [--allow-snapshot]
+  ota-ns publish --bundle <dir> --endpoint <https://host/api/publish> --channel <beta|production>
+                 Reads the app publishing token from OTTO_TOKEN.
   ota-ns verify --bundle <dir> (--public-key <b64-or-pem> | --config <ota.config.json>)
                 [--key-id <id>] [--baseline <path>] [--app-id <id>] [--platform <ios|android>]
                 [--target-build <build>] [--runtime-contract <rc>]
@@ -246,6 +249,21 @@ export async function runCli(
           io.stdout(`  Signed with key:  ${result.signedManifest.signature.keyId}`);
           io.stdout(`  Output:           ${result.outDir}`);
         }
+        return 0;
+      }
+
+      case 'publish': {
+        const channel = requireStringFlag(flags, 'channel');
+        const releaseId = await publishPackedBundle(
+          requireStringFlag(flags, 'bundle'),
+          requireStringFlag(flags, 'endpoint'),
+          channel,
+        );
+        io.stdout(
+          flags.json
+            ? JSON.stringify({ releaseId, channel })
+            : `Published ${releaseId} to ${channel}.`,
+        );
         return 0;
       }
 

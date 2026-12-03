@@ -182,8 +182,11 @@ export function createOtaUpdates(options: OtaUpdatesOptions = {}): OtaUpdatesApi
 
     const shouldReportRemotely =
       options.reportEventsRemotely ?? Boolean(resolvedConfig?.eventsEndpoint);
-    if (shouldReportRemotely && resolvedClient?.reportEvent) {
-      void resolvedClient.reportEvent(event).catch(() => undefined);
+    if (shouldReportRemotely) {
+      // markReady() usually precedes the first update check on a cold launch.
+      void Promise.resolve()
+        .then(() => requireClient().reportEvent?.(event))
+        .catch(() => undefined);
     }
   }
 
@@ -197,7 +200,7 @@ export function createOtaUpdates(options: OtaUpdatesOptions = {}): OtaUpdatesApi
     runtimeContract: string;
     channel: string;
   } {
-    const cfg = resolvedConfig ?? nativeGetEmbeddedConfig();
+    const cfg = (resolvedConfig ??= nativeGetEmbeddedConfig());
     return {
       protocolVersion: PROTOCOL_VERSION,
       timestamp: now(),
