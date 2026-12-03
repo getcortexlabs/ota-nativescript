@@ -1,0 +1,26 @@
+{
+  "name": "ota-nativescript",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace @getcortexlabs/ota-protocol && npm run build --workspace @getcortexlabs/ota-nativescript && npm run build --workspace @getcortexlabs/ota-cli",
+    "typecheck": "npm run typecheck --workspace @getcortexlabs/ota-protocol && npm run typecheck --workspace @getcortexlabs/ota-nativescript && npm run typecheck --workspace @getcortexlabs/ota-cli",
+    "test": "vitest run",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run format:check && npm run build && npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.4"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "name": "@getcortexlabs/ota-nativescript",
+  "version": "0.1.0-alpha.0",
+  "description": "Over-the-air (OTA) update SDK for NativeScript with signed bundles, runtime compatibility checks, and offline startup rollback.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "nativescript": {
+    "platforms": {
+      "ios": "9.0.0",
+      "android": "9.0.0"
+    }
+  },
+  "files": [
+    "dist",
+    "platforms",
+    "hooks"
+  ],
+  "dependencies": {
+    "@getcortexlabs/ota-protocol": "0.1.0-alpha.0"
+  },
+  "peerDependencies": {
+    "@nativescript/core": "^9.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@nativescript/core": {
+      "optional": true
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

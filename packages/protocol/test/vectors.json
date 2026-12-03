@@ -1,0 +1,71 @@
+{
+  "testKey": {
+    "keyId": "test-ed25519-v1",
+    "publicKeyRawBase64": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
+    "publicKeySpkiBase64": "MCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+  },
+  "manifest": {
+    "input": {
+      "protocolVersion": 1,
+      "appId": "com.getcortexlabs.example",
+      "platform": "ios",
+      "targetBuild": "42",
+      "runtimeContract": "ios-rc-8f4e2a1b",
+      "releaseId": "ota-105",
+      "entry": "bundle.js",
+      "createdAt": "2026-12-01T12:00:00Z",
+      "files": [
+        {
+          "path": "assets/logo.png",
+          "size": 2048,
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        {
+          "path": "bundle.js",
+          "size": 65536,
+          "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }
+      ]
+    },
+    "canonicalJson": "{\"appId\":\"com.getcortexlabs.example\",\"createdAt\":\"2026-12-01T12:00:00Z\",\"entry\":\"bundle.js\",\"files\":[{\"path\":\"assets/logo.png\",\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":2048},{\"path\":\"bundle.js\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":65536}],\"platform\":\"ios\",\"protocolVersion\":1,\"releaseId\":\"ota-105\",\"runtimeContract\":\"ios-rc-8f4e2a1b\",\"targetBuild\":\"42\"}",
+    "signingPayloadUtf8": "ota-nativescript:manifest:v1\n{\"appId\":\"com.getcortexlabs.example\",\"createdAt\":\"2026-12-01T12:00:00Z\",\"entry\":\"bundle.js\",\"files\":[{\"path\":\"assets/logo.png\",\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":2048},{\"path\":\"bundle.js\",\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":65536}],\"platform\":\"ios\",\"protocolVersion\":1,\"releaseId\":\"ota-105\",\"runtimeContract\":\"ios-rc-8f4e2a1b\",\"targetBuild\":\"42\"}",
+    "signatureBase64": "71395PMcwbn4rxAjUpI+d1kPF+xZLkPtQ/AiL8T8Ylz4xP35bLDUUItWCt9YvM6L95fhBNj4/WDNEftlnrddDg=="
+  },
+  "updateDirective": {
+    "input": {
+      "protocolVersion": 1,
+      "directiveId": "dir-0013",
+      "directiveSeq": 13,
+      "issuedAt": "2026-12-01T12:05:00Z",
+      "appId": "com.getcortexlabs.example",
+      "platform": "ios",
+      "targetBuild": "42",
+      "runtimeContract": "ios-rc-8f4e2a1b",
+      "channel": "production",
+      "action": "update",
+      "releaseId": "ota-104",
+      "manifestUrl": "https://updates.example.com/releases/ota-104/manifest.json",
+      "assetBaseUrl": "https://updates.example.com/releases/ota-104/files/"
+    },
+    "canonicalJson": "{\"action\":\"update\",\"appId\":\"com.getcortexlabs.example\",\"assetBaseUrl\":\"https://updates.example.com/releases/ota-104/files/\",\"channel\":\"production\",\"directiveId\":\"dir-0013\",\"directiveSeq\":13,\"issuedAt\":\"2026-12-01T12:05:00Z\",\"manifestUrl\":\"https://updates.example.com/releases/ota-104/manifest.json\",\"platform\":\"ios\",\"protocolVersion\":1,\"releaseId\":\"ota-104\",\"runtimeContract\":\"ios-rc-8f4e2a1b\",\"targetBuild\":\"42\"}",
+    "signingPayloadUtf8": "ota-nativescript:directive:v1\n{\"action\":\"update\",\"appId\":\"com.getcortexlabs.example\",\"assetBaseUrl\":\"https://updates.example.com/releases/ota-104/files/\",\"channel\":\"production\",\"directiveId\":\"dir-0013\",\"directiveSeq\":13,\"issuedAt\":\"2026-12-01T12:05:00Z\",\"manifestUrl\":\"https://updates.example.com/releases/ota-104/manifest.json\",\"platform\":\"ios\",\"protocolVersion\":1,\"releaseId\":\"ota-104\",\"runtimeContract\":\"ios-rc-8f4e2a1b\",\"targetBuild\":\"42\"}",
+    "signatureBase64": "ojiqnEwwoKeu+umnwr+aJdrdVoWyqLF1RABRWXKJoX470hYCFL5TWs4tzsijqTuQeb7rucyYQ9f4Wy44EIFFBQ=="
+  },
+  "rollbackDirective": {
+    "input": {
+      "protocolVersion": 1,
+      "directiveId": "dir-0014",
+      "directiveSeq": 14,
+      "issuedAt": "2026-12-01T12:10:00Z",
+      "appId": "com.getcortexlabs.example",
+      "platform": "ios",
+      "targetBuild": "42",
+      "runtimeContract": "ios-rc-8f4e2a1b",
+      "channel": "production",
+      "action": "rollback_to_embedded"
+    },
+    "canonicalJson": "{\"action\":\"rollback_to_embedded\",\"appId\":\"com.getcortexlabs.example\",\"channel\":\"production\",\"directiveId\":\"dir-0014\",\"directiveSeq\":14,\"issuedAt\":\"2026-12-01T12:10:00Z\",\"platform\":\"ios\",\"protocolVersion\":1,\"runtimeContract\":\"ios-rc-8f4e2a1b\",\"targetBuild\":\"42\"}",
+    "signingPayloadUtf8": "ota-nativescript:directive:v1\n{\"action\":\"rollback_to_embedded\",\"appId\":\"com.getcortexlabs.example\",\"channel\":\"production\",\"directiveId\":\"dir-0014\",\"directiveSeq\":14,\"issuedAt\":\"2026-12-01T12:10:00Z\",\"platform\":\"ios\",\"protocolVersion\":1,\"runtimeContract\":\"ios-rc-8f4e2a1b\",\"targetBuild\":\"42\"}",
+    "signatureBase64": "zUT69kd5+CYwik7V19psIok+hMzgBTeb6g3Sn8RYrCAKX4IQOCXuXVughORM/j/ckD3g5q0tsFNbx40CAvDbBQ=="
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "@getcortexlabs/ota-protocol",
+  "version": "0.1.0-alpha.0",
+  "description": "Signed manifest schema, update check contract, canonical serialization, and error codes for ota-nativescript.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

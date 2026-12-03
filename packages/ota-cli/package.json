@@ -1,0 +1,28 @@
+{
+  "name": "@getcortexlabs/ota-cli",
+  "version": "0.1.0-alpha.0",
+  "description": "Packaging, signing, runtime fingerprinting, and local fixture server CLI for ota-nativescript.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "ota-ns": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@getcortexlabs/ota-protocol": "0.1.0-alpha.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

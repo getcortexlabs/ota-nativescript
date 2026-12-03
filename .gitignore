@@ -1,0 +1,25 @@
+node_modules/
+dist/
+coverage/
+.DS_Store
+*.log
+*.tgz
+*.tsbuildinfo
+
+# NativeScript build artifacts
+packages/ota-nativescript/platforms/android/ota_nativescript.aar
+fixtures/*/node_modules/
+fixtures/*/package-lock.json
+fixtures/*/platforms/
+fixtures/*/hooks/
+fixtures/*/.ns-plugins-build-data.json
+fixtures/*/dist/
+fixtures/*/App_Resources/Android/src/main/assets/
+
+# Signing keys & local test secrets
+*.pem
+*.key
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
