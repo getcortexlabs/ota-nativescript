@@ -108,7 +108,7 @@ Usage:
               [--project <dir>] [--bundle-dir <dir>] [--baseline <path>]
               [--app-id <id>] [--target-build <build>] [--runtime-contract <rc>]
               [--allow-drift] [--allow-snapshot]
-  ota-ns publish --bundle <dir> --endpoint <https://host/api/publish> --channel <beta|production>
+  ota-ns publish --bundle <dir> --endpoint <https://host/api/publish> --channel <name> [--fingerprint <baseline.json>]
                  Reads the app publishing token from OTTO_TOKEN.
   ota-ns verify --bundle <dir> (--public-key <b64-or-pem> | --config <ota.config.json>)
                 [--key-id <id>] [--baseline <path>] [--app-id <id>] [--platform <ios|android>]
@@ -258,6 +258,7 @@ export async function runCli(
           requireStringFlag(flags, 'bundle'),
           requireStringFlag(flags, 'endpoint'),
           channel,
+          getStringFlag(flags, 'fingerprint'),
         );
         io.stdout(
           flags.json

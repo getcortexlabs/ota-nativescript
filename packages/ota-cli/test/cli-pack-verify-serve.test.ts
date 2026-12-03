@@ -209,6 +209,72 @@ describe('CLI keygen, pack, verify and local fixture server (#12)', () => {
     expect(JSON.parse(logs.pop()!)).toEqual({ releaseId: 'ota-105', channel: 'beta' });
     expect(publish).toHaveBeenCalledOnce();
 
+    // Custom app channels and a verified native report travel with the publication.
+    write(baselinePath, JSON.stringify({ ...baseline, unrelatedSecret: 'must-stay-local' }));
+    expect(
+      await runCli(
+        [
+          'publish',
+          '--bundle',
+          outDir,
+          '--endpoint',
+          endpoint,
+          '--channel',
+          'internal-qa',
+          '--fingerprint',
+          baselinePath,
+          '--json',
+        ],
+        io,
+      ),
+    ).toBe(0);
+    const attached = JSON.parse(String(publish.mock.calls.at(-1)![1].body));
+    expect(attached.channel).toBe('internal-qa');
+    expect(attached.fingerprint).toEqual(baseline);
+    expect(attached.fingerprint).not.toHaveProperty('unrelatedSecret');
+    expect(JSON.parse(logs.pop()!)).toEqual({ releaseId: 'ota-105', channel: 'internal-qa' });
+
+    const calls = publish.mock.calls.length;
+    for (const channel of ['all', 'UPPER', '../beta', 'a'.repeat(49)]) {
+      expect(
+        await runCli(
+          ['publish', '--bundle', outDir, '--endpoint', endpoint, '--channel', channel],
+          io,
+        ),
+      ).toBe(1);
+    }
+    for (const fingerprint of [
+      { ...baseline, targetBuild: 'different-build' },
+      { ...baseline, runtimeContract: 'wrong-contract' },
+      {
+        ...baseline,
+        sections: {
+          ...baseline.sections,
+          runtime: { ...baseline.sections.runtime, hash: 'wrong' },
+        },
+      },
+    ]) {
+      write(baselinePath, JSON.stringify(fingerprint));
+      expect(
+        await runCli(
+          [
+            'publish',
+            '--bundle',
+            outDir,
+            '--endpoint',
+            endpoint,
+            '--channel',
+            'beta',
+            '--fingerprint',
+            baselinePath,
+          ],
+          io,
+        ),
+      ).toBe(1);
+    }
+    expect(publish).toHaveBeenCalledTimes(calls);
+    write(baselinePath, JSON.stringify(baseline));
+
     // 5. Mutate a native permission -> fingerprint --baseline returns exit code 2, and pack MUST refuse by default
     write(
       path.join(root, 'App_Resources/iOS/Info.plist'),
