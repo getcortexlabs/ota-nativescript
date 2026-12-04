@@ -1,11 +1,11 @@
 # Local testing workflow
 
-Before wiring any hosted backend, you can verify the complete download, cryptographic verification, cold-start activation, fault-rejection and offline crash-rollback loop locally with `ota-ns serve`.
+Before wiring any hosted backend, you can verify the complete download, cryptographic verification, cold-start activation, fault-rejection and offline crash-rollback loop locally with `otto serve`.
 
 ## Prerequisites
 
-- Built release binary on iOS Simulator or Android device/emulator (`allowInsecureHttp: true` enabled in your local `ota.config.json`).
-- Point both platforms in `ota.config.json` at `http://127.0.0.1:18787/check`.
+- Built release binary on iOS Simulator or Android device/emulator (`allowInsecureHttp: true` enabled in your local `otto.config.json`).
+- Point both platforms in `otto.config.json` at `http://127.0.0.1:18787/check`.
 - On Android (both physical USB devices and emulators), map port `18787` to your host machine:
 
 ```sh
@@ -21,12 +21,12 @@ Edit a visible label or validation rule in TypeScript, prepare the release Webpa
 ```sh
 ns prepare ios --release --env.production
 
-npx ota-ns pack \
+npx otto pack \
   --platform ios \
   --project . \
-  --baseline ./ota.baseline.ios.json \
+  --baseline ./otto.baseline.ios.json \
   --release-id ota-local-2 \
-  --private-key ~/.ota-keys/dev.private.pem \
+  --private-key ~/.otto-keys/dev.private.pem \
   --key-id dev \
   --out /tmp/ota-local-2
 ```
@@ -34,9 +34,9 @@ npx ota-ns pack \
 ## 2. Serve the packed release locally
 
 ```sh
-npx ota-ns serve \
+npx otto serve \
   --bundle /tmp/ota-local-2 \
-  --private-key ~/.ota-keys/dev.private.pem \
+  --private-key ~/.otto-keys/dev.private.pem \
   --key-id dev \
   --port 18787 \
   --mode update \
@@ -47,7 +47,7 @@ Launch the installed release binary once. `updates.checkAndStage()` downloads al
 
 ## 3. Cold-restart offline
 
-Stop `ota-ns serve` (`Ctrl+C`), force-quit the app, and launch it again with no server running:
+Stop `otto serve` (`Ctrl+C`), force-quit the app, and launch it again with no server running:
 
 - `updates.getBootInfo().source` reports `'ota'`.
 - `updates.getBootInfo().releaseId` reports `'ota-local-2'`.
@@ -55,17 +55,17 @@ Stop `ota-ns serve` (`Ctrl+C`), force-quit the app, and launch it again with no 
 
 ## 4. Exercise fault injection modes
 
-Restart `ota-ns serve` with a new `--directive-seq` and test every defensive gate:
+Restart `otto serve` with a new `--directive-seq` and test every defensive gate:
 
 ```sh
-# Rejects before download with OtaError(SIGNATURE_INVALID)
-npx ota-ns serve --bundle /tmp/ota-local-3 --private-key ... --key-id dev --mode bad-directive-sig --directive-seq 2
+# Rejects before download with OttoError(SIGNATURE_INVALID)
+npx otto serve --bundle /tmp/ota-local-3 --private-key ... --key-id dev --mode bad-directive-sig --directive-seq 2
 
-# Rejects during streaming verification with OtaError(HASH_MISMATCH)
-npx ota-ns serve --bundle /tmp/ota-local-3 --private-key ... --key-id dev --mode tampered-file --directive-seq 3
+# Rejects during streaming verification with OttoError(HASH_MISMATCH)
+npx otto serve --bundle /tmp/ota-local-3 --private-key ... --key-id dev --mode tampered-file --directive-seq 3
 
-# Aborts TCP socket mid-transfer with OtaError(DOWNLOAD_FAILED)
-npx ota-ns serve --bundle /tmp/ota-local-3 --private-key ... --key-id dev --mode drop-mid-download --directive-seq 4
+# Aborts TCP socket mid-transfer with OttoError(DOWNLOAD_FAILED)
+npx otto serve --bundle /tmp/ota-local-3 --private-key ... --key-id dev --mode drop-mid-download --directive-seq 4
 ```
 
 Every fault leaves the active release untouched and wipes partial files from `staging/`.

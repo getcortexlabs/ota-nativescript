@@ -1,6 +1,6 @@
 # Relatório de validação em devices (8/8)
 
-Todos os oito cenários de [#13](https://github.com/getcortexlabs/ota-nativescript/issues/13) foram executados no app de referência **NativeScript-Vue 3 + Mavis + Jolt** (`fixtures/vue-mavis-app`) contra o servidor local `ota-ns serve` em builds release reais de **iOS** e **Android físico**.
+Todos os oito cenários de [#13](https://github.com/getcortexlabs/otto-sdk/issues/13) foram executados no app de referência **NativeScript-Vue 3 + Mavis + Jolt** (`fixtures/vue-mavis-app`) contra o servidor local `otto serve` em builds release reais de **iOS** e **Android físico**.
 
 ## Ambientes testados
 

@@ -1,6 +1,6 @@
 # Protocolo assinado
 
-`@getcortexlabs/ota-protocol` define o contrato HTTP agnóstico de servidor compartilhado pela CLI, pelo SDK embarcado e por qualquer servidor de releases (como `ota-ns serve` e o Otto).
+`@getcortexlabs/otto-protocol` define o contrato HTTP agnóstico de servidor compartilhado pela CLI, pelo SDK embarcado e por qualquer servidor de releases (como `otto serve` e o Otto).
 
 ## Três conceitos separados
 
@@ -17,7 +17,7 @@ Para voltar de `ota-105` (`directiveSeq: 12`) para `ota-104`, o servidor emite u
 - Manifestos: `ota-nativescript:manifest:v1\n` + `canonicalizeJson(manifest)`
 - Diretivas: `ota-nativescript:directive:v1\n` + `canonicalizeJson(directive)`
 
-Vetores dourados RFC 8032 em `packages/protocol/test/vectors.json` são validados de forma idêntica em Node.js, Apple `CryptoKit` e Google Tink.
+Vetores dourados RFC 8032 em `packages/otto-protocol/test/vectors.json` são validados de forma idêntica em Node.js, Apple `CryptoKit` e Google Tink.
 
 ## Campos opcionais de observação
 

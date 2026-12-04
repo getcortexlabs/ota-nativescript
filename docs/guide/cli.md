@@ -1,31 +1,31 @@
-# CLI reference (`ota-ns`)
+# CLI reference (`otto`)
 
-`@getcortexlabs/ota-cli` provides the `ota-ns` command for key generation, per-platform compatibility fingerprinting, Webpack release packaging, offline verification and local fault-injection testing.
+`@getcortexlabs/otto-cli` provides the `otto` command for key generation, per-platform compatibility fingerprinting, Webpack release packaging, offline verification and local fault-injection testing.
 
 All commands support `--json` for machine-readable CI output and `--help` for usage.
 
-## `ota-ns keygen`
+## `otto keygen`
 
-Generates an Ed25519 PKCS8 private key (`0600`), SPKI public key PEM, and raw 32-byte base64 `publicKeys` snippet for `ota.config.json`.
+Generates an Ed25519 PKCS8 private key (`0600`), SPKI public key PEM, and raw 32-byte base64 `publicKeys` snippet for `otto.config.json`.
 
 ```sh
-ota-ns keygen --key-id prod-2026 --out-dir ~/.ota-keys
+otto keygen --key-id prod-2026 --out-dir ~/.otto-keys
 ```
 
 | Flag              | Required | Description                                                                                            |
 | ----------------- | -------- | ------------------------------------------------------------------------------------------------------ |
-| `--key-id <id>`   | No       | Key identifier embedded in signatures and `ota.config.json` (defaults to `ota-key-<year>`).            |
-| `--out-dir <dir>` | No       | Target directory outside your app repo (defaults to `~/.ota-keys`).                                    |
+| `--key-id <id>`   | No       | Key identifier embedded in signatures and `otto.config.json` (defaults to `ota-key-<year>`).           |
+| `--out-dir <dir>` | No       | Target directory outside your app repo (defaults to `~/.otto-keys`).                                   |
 | `--force`         | No       | Overrides the guard that refuses writing keys inside `src/`, `app/`, `App_Resources/` or `platforms/`. |
 | `--json`          | No       | Emit structured JSON output.                                                                           |
 
-## `ota-ns fingerprint`
+## `otto fingerprint`
 
 Computes a per-platform runtime compatibility fingerprint and optionally compares against a store-binary baseline.
 
 ```sh
-ota-ns fingerprint --platform ios --project . \
-  --write-baseline ./ota.baseline.ios.json --write-config
+otto fingerprint --platform ios --project . \
+  --write-baseline ./otto.baseline.ios.json --write-config
 ```
 
 | Flag                        | Required | Description                                                                                 |
@@ -35,22 +35,22 @@ ota-ns fingerprint --platform ios --project . \
 | `--bundle-dir <dir>`        | No       | Explicit prepared bundle directory override.                                                |
 | `--baseline <path>`         | No       | Compare against a saved baseline; exits `0` if compatible, `2` if native drift is detected. |
 | `--write-baseline <path>`   | No       | Write the computed fingerprint JSON to disk.                                                |
-| `--write-config`            | No       | Update `runtimeContract` for this platform in `<project>/ota.config.json`.                  |
+| `--write-config`            | No       | Update `runtimeContract` for this platform in `<project>/otto.config.json`.                 |
 | `--json`                    | No       | Emit full JSON fingerprint (and diff when `--baseline` is set).                             |
 
-## `ota-ns pack`
+## `otto pack`
 
 Packages a prepared NativeScript Webpack 5 or `@nativescript/vite` release bundle (auto-discovering `platforms/<platform>/.../app` or `.ns-vite-build/<platform>`) into `<out>/files/` and writes an Ed25519-signed `<out>/manifest.json`.
 
 ```sh
-ota-ns pack \
+otto pack \
   --platform android \
   --project . \
-  --baseline ./ota.baseline.android.json \
+  --baseline ./otto.baseline.android.json \
   --release-id ota-105 \
-  --private-key ~/.ota-keys/prod-2026.private.pem \
+  --private-key ~/.otto-keys/prod-2026.private.pem \
   --key-id prod-2026 \
-  --out ./dist-ota/ota-105
+  --out ./dist-otto/ota-105
 ```
 
 Safety checks enforced automatically:
@@ -66,24 +66,24 @@ Safety checks enforced automatically:
 | `--platform <ios\|android>`                        | Yes      | Target platform.                                                                                                      |
 | `--release-id <id>`                                | Yes      | Unique immutable release identifier.                                                                                  |
 | `--private-key <pem>`                              | Yes      | Path to Ed25519 PKCS8 private key PEM.                                                                                |
-| `--key-id <id>`                                    | Yes      | Matching `keyId` configured in `ota.config.json`.                                                                     |
+| `--key-id <id>`                                    | Yes      | Matching `keyId` configured in `otto.config.json`.                                                                    |
 | `--out <dir>`                                      | Yes      | Output directory (`manifest.json` + `files/`).                                                                        |
-| `--project <dir>`                                  | No       | NativeScript app root (auto-discovers prepared bundle or `.ns-vite-build/<platform>` + `ota.config.json` defaults).   |
+| `--project <dir>`                                  | No       | NativeScript app root (auto-discovers prepared bundle or `.ns-vite-build/<platform>` + `otto.config.json` defaults).  |
 | `--bundle-dir <dir>`                               | No       | Explicit bundle directory override.                                                                                   |
 | `--baseline <path>`                                | No       | Baseline fingerprint for drift enforcement and default `targetBuild`/`runtimeContract`.                               |
 | `--app-id`, `--target-build`, `--runtime-contract` | No       | Explicit manifest metadata overrides.                                                                                 |
 | `--allow-drift`                                    | No       | Override baseline drift refusal (use only when intentionally testing mismatched contracts).                           |
 | `--allow-snapshot`                                 | No       | Override Android V8 heap snapshot refusal (only for custom runtimes that bypass snapshot loading when OTA is active). |
 
-## `ota-ns verify`
+## `otto verify`
 
 Offline CI verification gate auditing signature, schema, baseline compatibility and every file on disk.
 
 ```sh
-ota-ns verify \
-  --bundle ./dist-ota/ota-105 \
-  --config ./ota.config.json \
-  --baseline ./ota.baseline.ios.json
+otto verify \
+  --bundle ./dist-otto/ota-105 \
+  --config ./otto.config.json \
+  --baseline ./otto.baseline.ios.json
 ```
 
 Verifies:
@@ -92,16 +92,16 @@ Verifies:
 - Optional `--baseline`, `--app-id`, `--platform`, `--target-build`, `--runtime-contract` assertions.
 - Exact 1:1 match between `manifest.files` and `<bundle>/files/` (exact byte sizes, exact SHA-256 digests, no symlinks, no missing files, no extra unmanifested files).
 
-## `ota-ns serve`
+## `otto serve`
 
 Starts the local HTTP/TLS fixture server for device and simulator testing. See [Fault-injection server](/guide/fixture-server) for full mode documentation.
 
-## `ota-ns publish`
+## `otto publish`
 
-In Otto Console, register the application ID, pin the release public key from `ota-ns keygen`, and create an app publishing token. Set `OTTO_TOKEN` in your shell or CI secret store, then send a bundle previously produced by `ota-ns pack`.
+In Otto Console, register the application ID, pin the release public key from `otto keygen`, and create an app publishing token. Set `OTTO_TOKEN` in your shell or CI secret store, then send a bundle previously produced by `otto pack`.
 
 ```sh
-ota-ns publish --bundle ./dist-ota --endpoint https://otto.getcortexlabs.com/api/publish --channel beta
+otto publish --bundle ./dist-otto --endpoint https://otto.getcortexlabs.com/api/publish --channel beta
 ```
 
 New apps start with `beta` and `production`. Owners can create more channels in **Settings → App**. Use a registered, active channel name: lowercase letters, numbers and hyphens, beginning with a letter, up to 48 characters; `all` is reserved. The SDK must use the same channel name. The CLI checks the signed inventory against the files before sending them. Otto verifies the manifest signature with the pinned key. The server accepts up to 32 MiB of files per bundle. Retrying the same publication keeps subsequent pauses and rollbacks in effect. Use `--json` for a machine-readable receipt.
@@ -109,10 +109,10 @@ New apps start with `beta` and `production`. Owners can create more channels in 
 Attach the fingerprint for the exact native build when publishing:
 
 ```sh
-ota-ns publish --bundle ./dist-ota --endpoint https://otto.getcortexlabs.com/api/publish --channel internal --fingerprint ./ota.baseline.ios.json
+otto publish --bundle ./dist-otto --endpoint https://otto.getcortexlabs.com/api/publish --channel internal --fingerprint ./otto.baseline.ios.json
 ```
 
-`--fingerprint` accepts the raw JSON saved by `ota-ns fingerprint --write-baseline`. The CLI checks its section hashes, runtime contract, platform and target build before sending it. Otto repeats those checks and saves the report with the publication. The optional report is separate from the signed bundle and does not change its signature. Up to 2 MiB and 10,000 fingerprint entries are accepted. Private signing keys stay local.
+`--fingerprint` accepts the raw JSON saved by `otto fingerprint --write-baseline`. The CLI checks its section hashes, runtime contract, platform and target build before sending it. Otto repeats those checks and saves the report with the publication. The optional report is separate from the signed bundle and does not change its signature. Up to 2 MiB and 10,000 fingerprint entries are accepted. Private signing keys stay local.
 
 ### Operating a release in Console
 

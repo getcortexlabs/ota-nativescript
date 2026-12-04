@@ -1,8 +1,8 @@
 # Rollback & persisted data limits
 
-`ota-nativescript` guarantees offline recovery of **application code and updatable assets**. Understanding where those guarantees stop — especially around launch timing and local persisted data — is essential before operating OTA in production.
+`otto-nativescript` guarantees offline recovery of **application code and updatable assets**. Understanding where those guarantees stop — especially around launch timing and local persisted data — is essential before operating OTA in production.
 
-<OtaRecoveryLab />
+<OttoRecoveryLab />
 
 ## How the crash recovery loop works
 
@@ -24,7 +24,7 @@ Neither `updates.markReady()` nor rollback requires network connectivity.
 Native pre-boot code only knows whether `updates.markReady()` ran before the process exited. If a user opens the app and immediately swipes it away before the first screen finishes mounting, the next launch sees an unconfirmed `pendingLaunch`.
 
 - Keep `updates.markReady()` early — right after your root screen mounts — and **never** wait on network calls, authentication flows or remote feature flags.
-- `maxLaunchAttempts` defaults to `1` for fast recovery; teams with slower cold starts can raise it to `2` in `ota.config.json` to tolerate an accidental early swipe-close.
+- `maxLaunchAttempts` defaults to `1` for fast recovery; teams with slower cold starts can raise it to `2` in `otto.config.json` to tolerate an accidental early swipe-close.
 
 ### 2. Code rollback does NOT revert local persisted data
 
@@ -40,4 +40,4 @@ Follow the expand-and-contract rule for every OTA release:
 
 ### 3. Mid-session swaps are intentionally unsupported
 
-`ota-nativescript` never hot-swaps JavaScript modules inside a running V8 isolate. Swapping code mid-session risks dangling native delegates, navigation stacks and inconsistent state. Updates always stage quietly in the background and activate cleanly on the next cold process start.
+`otto-nativescript` never hot-swaps JavaScript modules inside a running V8 isolate. Swapping code mid-session risks dangling native delegates, navigation stacks and inconsistent state. Updates always stage quietly in the background and activate cleanly on the next cold process start.

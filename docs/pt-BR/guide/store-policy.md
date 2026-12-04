@@ -14,4 +14,4 @@ As diretrizes da App Store permitem carregar scripts interpretados (JavaScript) 
 
 As políticas da Google Play proíbem baixar código executável nativo (`.dex`, `.jar`, `.aar`, `.so`, APKs) fora da Play Store. JavaScript interpretado dentro do runtime V8 já instalado e assets estáticos são permitidos mantendo o propósito e a privacidade declarados.
 
-`ota-ns pack` bloqueia automaticamente artefatos binários nativos (`.dex`, `.jar`, `.aar`, `.so`, `.dylib`, `.framework`, `.xcframework`, `AndroidManifest.xml`, `Info.plist`, `metadata-*.bin`, `treeNodeStream.dat`). Novas permissões, SDKs nativos e upgrades do runtime sempre exigem build de loja.
+`otto pack` bloqueia automaticamente artefatos binários nativos (`.dex`, `.jar`, `.aar`, `.so`, `.dylib`, `.framework`, `.xcframework`, `AndroidManifest.xml`, `Info.plist`, `metadata-*.bin`, `treeNodeStream.dat`). Novas permissões, SDKs nativos e upgrades do runtime sempre exigem build de loja.

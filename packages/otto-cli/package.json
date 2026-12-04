@@ -1,0 +1,56 @@
+{
+  "name": "@getcortexlabs/otto-cli",
+  "version": "0.2.0",
+  "description": "Packaging, signing, runtime fingerprinting, and local fixture server CLI for otto-nativescript.",
+  "license": "MIT",
+  "author": "Rafael Augusto <rafael@getcortexlabs.com>",
+  "homepage": "https://otto.getcortexlabs.com/docs/guide/cli",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/getcortexlabs/otto-sdk.git",
+    "directory": "packages/otto-cli"
+  },
+  "bugs": {
+    "url": "https://github.com/getcortexlabs/otto-sdk/issues"
+  },
+  "keywords": [
+    "nativescript",
+    "ota",
+    "cli",
+    "ed25519",
+    "fingerprint",
+    "webpack",
+    "vite",
+    "cortex-labs"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "otto": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "dependencies": {
+    "@getcortexlabs/otto-protocol": "0.2.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

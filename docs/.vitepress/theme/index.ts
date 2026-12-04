@@ -1,7 +1,7 @@
 import DefaultTheme from 'vitepress/theme';
 import { defineAsyncComponent } from 'vue';
 import type { Theme } from 'vitepress';
-import OtaLayout from './OtaLayout.vue';
+import OttoLayout from './OttoLayout.vue';
 import StatusBadge from './StatusBadge.vue';
 import './documentation.css';
 import './navigation-status.css';
@@ -10,24 +10,24 @@ import './motion.css';
 
 export default {
   extends: DefaultTheme,
-  Layout: OtaLayout,
+  Layout: OttoLayout,
   enhanceApp({ app }) {
     app.component('StatusBadge', StatusBadge);
     app.component(
-      'OtaHome',
-      defineAsyncComponent(() => import('./labs/OtaHome.vue')),
+      'OttoHome',
+      defineAsyncComponent(() => import('./labs/OttoHome.vue')),
     );
     app.component(
-      'OtaPipelineLab',
-      defineAsyncComponent(() => import('./labs/OtaPipelineLab.vue')),
+      'OttoPipelineLab',
+      defineAsyncComponent(() => import('./labs/OttoPipelineLab.vue')),
     );
     app.component(
-      'OtaSecurityLab',
-      defineAsyncComponent(() => import('./labs/OtaSecurityLab.vue')),
+      'OttoSecurityLab',
+      defineAsyncComponent(() => import('./labs/OttoSecurityLab.vue')),
     );
     app.component(
-      'OtaRecoveryLab',
-      defineAsyncComponent(() => import('./labs/OtaRecoveryLab.vue')),
+      'OttoRecoveryLab',
+      defineAsyncComponent(() => import('./labs/OttoRecoveryLab.vue')),
     );
   },
 } satisfies Theme;

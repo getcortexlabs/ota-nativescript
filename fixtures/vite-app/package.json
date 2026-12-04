@@ -5,7 +5,7 @@
   "type": "module",
   "main": "src/app.ts",
   "dependencies": {
-    "@getcortexlabs/ota-nativescript": "file:../../packages/ota-nativescript",
+    "@getcortexlabs/otto-nativescript": "file:../../packages/otto-nativescript",
     "@nativescript/core": "9.1.4",
     "nativescript-vue": "3.1.3"
   },

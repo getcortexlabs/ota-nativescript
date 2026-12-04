@@ -1,0 +1,48 @@
+{
+  "name": "@getcortexlabs/otto-protocol",
+  "version": "0.2.0",
+  "description": "Signed manifest schema, update check contract, canonical serialization, and error codes for otto-nativescript.",
+  "license": "MIT",
+  "author": "Rafael Augusto <rafael@getcortexlabs.com>",
+  "homepage": "https://otto.getcortexlabs.com/docs/guide/protocol",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/getcortexlabs/otto-sdk.git",
+    "directory": "packages/otto-protocol"
+  },
+  "bugs": {
+    "url": "https://github.com/getcortexlabs/otto-sdk/issues"
+  },
+  "keywords": [
+    "nativescript",
+    "ota",
+    "ed25519",
+    "manifest",
+    "protocol",
+    "cortex-labs"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

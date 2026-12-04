@@ -6,7 +6,7 @@
   "dependencies": {
     "@getcortexlabs/mavis": "0.1.0-rc.19",
     "@getcortexlabs/mavis-core": "0.1.0-rc.19",
-    "@getcortexlabs/ota-nativescript": "file:../../packages/ota-nativescript",
+    "@getcortexlabs/otto-nativescript": "file:../../packages/otto-nativescript",
     "@nativescript/core": "9.1.4",
     "@rafaelaugusto/jolt": "0.1.0-rc.20",
     "nativescript-vue": "3.1.3"

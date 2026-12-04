@@ -1,34 +1,34 @@
 # Guia de integração
 
-Integre `@getcortexlabs/ota-nativescript` em um app NativeScript 9.1 com Webpack 5 em seis passos.
+Integre `@getcortexlabs/otto-nativescript` em um app NativeScript 9.1 com Webpack 5 em seis passos.
 
 ## 1. Instale os pacotes
 
 ```sh
-npm install @getcortexlabs/ota-nativescript
-npm install -D @getcortexlabs/ota-cli
+npm install @getcortexlabs/otto-nativescript
+npm install -D @getcortexlabs/otto-cli
 ```
 
 ::: tip Atenção para usuários do npm 11+
-O npm 11 desativa scripts `postinstall` de terceiros por padrão. Confira se `hooks/after-prepare/ota-nativescript-config.mjs` foi criado na raiz do projeto; caso contrário, execute uma vez:
+O npm 11 desativa scripts `postinstall` de terceiros por padrão. Confira se `hooks/after-prepare/otto-nativescript-config.mjs` foi criado na raiz do projeto; caso contrário, execute uma vez:
 
 ```sh
-node node_modules/@getcortexlabs/ota-nativescript/hooks/postinstall.mjs .
+node node_modules/@getcortexlabs/otto-nativescript/hooks/postinstall.mjs .
 ```
 
 :::
 
 ## 2. Gere um par de chaves Ed25519
 
-Mantenha chaves privadas **fora** do repositório do app (`~/.ota-keys` localmente ou secret store na CI). `ota-ns keygen` recusa gravar chaves dentro de `src/`, `app/`, `App_Resources/` ou `platforms/`:
+Mantenha chaves privadas **fora** do repositório do app (`~/.otto-keys` localmente ou secret store na CI). `otto keygen` recusa gravar chaves dentro de `src/`, `app/`, `App_Resources/` ou `platforms/`:
 
 ```sh
-npx ota-ns keygen --key-id prod-2026 --out-dir ~/.ota-keys
+npx otto keygen --key-id prod-2026 --out-dir ~/.otto-keys
 ```
 
-## 3. Configure `ota.config.json`
+## 3. Configure `otto.config.json`
 
-Crie `ota.config.json` na raiz do app contendo apenas chaves **públicas**:
+Crie `otto.config.json` na raiz do app contendo apenas chaves **públicas**:
 
 ```json
 {
@@ -59,7 +59,7 @@ Chame `updates.markReady()` assim que a primeira tela utilizável montar. **Nunc
 
 ```ts
 import { onMounted } from 'nativescript-vue';
-import { updates } from '@getcortexlabs/ota-nativescript';
+import { updates } from '@getcortexlabs/otto-nativescript';
 
 onMounted(() => {
   updates.markReady();
@@ -74,31 +74,31 @@ onMounted(() => {
 
 ```sh
 ns build ios --release --env.production
-npx ota-ns fingerprint --platform ios --project . \
-  --write-baseline ./ota.baseline.ios.json --write-config
+npx otto fingerprint --platform ios --project . \
+  --write-baseline ./otto.baseline.ios.json --write-config
 
 ns build android --release --env.production --key-store-path ./release.keystore ...
-npx ota-ns fingerprint --platform android --project . \
-  --write-baseline ./ota.baseline.android.json --write-config
+npx otto fingerprint --platform android --project . \
+  --write-baseline ./otto.baseline.android.json --write-config
 ```
 
-Recompile uma vez após `--write-config` atualizar o `runtimeContract` em `ota.config.json` para que o binário da loja embuta exatamente o contrato calculado.
+Recompile uma vez após `--write-config` atualizar o `runtimeContract` em `otto.config.json` para que o binário da loja embuta exatamente o contrato calculado.
 
 ## 6. Empacote e verifique releases OTA
 
 ```sh
 ns prepare ios --release --env.production
 
-npx ota-ns pack \
+npx otto pack \
   --platform ios --project . \
-  --baseline ./ota.baseline.ios.json \
+  --baseline ./otto.baseline.ios.json \
   --release-id ota-105 \
-  --private-key ~/.ota-keys/prod-2026.private.pem \
+  --private-key ~/.otto-keys/prod-2026.private.pem \
   --key-id prod-2026 \
-  --out ./dist-ota/ota-105
+  --out ./dist-otto/ota-105
 
-npx ota-ns verify \
-  --bundle ./dist-ota/ota-105 \
-  --config ./ota.config.json \
-  --baseline ./ota.baseline.ios.json
+npx otto verify \
+  --bundle ./dist-otto/ota-105 \
+  --config ./otto.config.json \
+  --baseline ./otto.baseline.ios.json
 ```

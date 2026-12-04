@@ -4,8 +4,8 @@
   "version": "1.0.0",
   "main": "src/app.ts",
   "dependencies": {
-    "@getcortexlabs/ota-nativescript": "file:../../packages/ota-nativescript",
-    "@getcortexlabs/ota-protocol": "file:../../packages/protocol",
+    "@getcortexlabs/otto-nativescript": "file:../../packages/otto-nativescript",
+    "@getcortexlabs/otto-protocol": "file:../../packages/otto-protocol",
     "@nativescript/core": "9.1.4"
   },
   "devDependencies": {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { useData, useRoute } from 'vitepress';
+import { withBase, useData, useRoute } from 'vitepress';
 import { DOCS_VERSION, getStatusInfo } from '../navigation-status';
 import { findGroupForSlug } from '../sidebar';
 import { useMotion } from './useMotion';
@@ -14,6 +14,7 @@ const pt = computed(() => lang.value === 'pt-BR');
 const prefix = computed<'' | '/pt-BR'>(() => (pt.value ? '/pt-BR' : ''));
 const slug = computed(() =>
   route.path
+    .slice(withBase('/').length - 1)
     .replace(/^\/pt-BR/, '')
     .replace(/^\/guide\/?/, '')
     .replace(/\.html$/, '')
@@ -81,7 +82,7 @@ const { ready } = useMotion((motion) => {
   <div ref="root" class="doc-experience" :data-jolt-ready="ready">
     <div class="doc-context">
       <div class="doc-crumbs">
-        <a :href="`${prefix}/guide/`">{{ pt ? 'MANUAL OTA' : 'THE OTA MANUAL' }}</a>
+        <a :href="withBase(`${prefix}/guide/`)">{{ pt ? 'MANUAL OTA' : 'THE OTA MANUAL' }}</a>
         <template v-if="groupTitle">
           <span aria-hidden="true">/</span>
           <span>{{ groupTitle }}</span>
@@ -98,7 +99,9 @@ const { ready } = useMotion((motion) => {
         >
           {{ statusInfo.label }}
         </span>
-        <a class="doc-version-pill" :href="`${prefix}/guide/validation`">v{{ DOCS_VERSION }} ↗</a>
+        <a class="doc-version-pill" :href="withBase(`${prefix}/guide/validation`)"
+          >v{{ DOCS_VERSION }} ↗</a
+        >
       </div>
     </div>
     <div class="doc-reading-track" aria-hidden="true">

@@ -7,7 +7,7 @@ coverage/
 *.tsbuildinfo
 
 # NativeScript build artifacts
-packages/ota-nativescript/platforms/android/ota_nativescript.aar
+packages/otto-nativescript/platforms/android/ota_nativescript.aar
 fixtures/*/node_modules/
 fixtures/*/package-lock.json
 fixtures/*/platforms/

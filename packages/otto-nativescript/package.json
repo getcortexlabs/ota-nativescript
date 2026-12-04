@@ -1,0 +1,78 @@
+{
+  "name": "@getcortexlabs/otto-nativescript",
+  "version": "0.2.0",
+  "description": "Over-the-air (OTA) update SDK for NativeScript with signed bundles, runtime compatibility checks, and offline startup rollback.",
+  "license": "MIT",
+  "author": "Rafael Augusto <rafael@getcortexlabs.com>",
+  "homepage": "https://otto.getcortexlabs.com/docs/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/getcortexlabs/otto-sdk.git",
+    "directory": "packages/otto-nativescript"
+  },
+  "bugs": {
+    "url": "https://github.com/getcortexlabs/otto-sdk/issues"
+  },
+  "keywords": [
+    "nativescript",
+    "ota",
+    "over-the-air",
+    "updates",
+    "ed25519",
+    "ios",
+    "android",
+    "rollback",
+    "cortex-labs"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./hooks/after-prepare": "./hooks/after-prepare/otto-nativescript.mjs"
+  },
+  "nativescript": {
+    "platforms": {
+      "ios": "9.0.0",
+      "android": "9.0.0"
+    },
+    "hooks": [
+      {
+        "name": "otto-nativescript-config",
+        "type": "after-prepare",
+        "script": "hooks/after-prepare/otto-nativescript.mjs",
+        "inject": true
+      }
+    ]
+  },
+  "files": [
+    "dist",
+    "platforms",
+    "hooks",
+    "README.md",
+    "LICENSE"
+  ],
+  "dependencies": {
+    "@getcortexlabs/otto-protocol": "0.2.0"
+  },
+  "peerDependencies": {
+    "@nativescript/core": "^9.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@nativescript/core": {
+      "optional": true
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "postinstall": "node hooks/postinstall.mjs",
+    "preuninstall": "node hooks/preuninstall.mjs"
+  }
+}

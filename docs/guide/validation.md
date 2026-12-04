@@ -1,6 +1,6 @@
 # Device validation report (8/8)
 
-All eight end-to-end release scenarios from [#13](https://github.com/getcortexlabs/ota-nativescript/issues/13) were executed against the reference **NativeScript-Vue 3 + Mavis + Jolt** app (`fixtures/vue-mavis-app`) talking to the local `ota-ns serve` fixture server on both **iOS** and **physical Android** release builds.
+All eight end-to-end release scenarios from [#13](https://github.com/getcortexlabs/otto-sdk/issues/13) were executed against the reference **NativeScript-Vue 3 + Mavis + Jolt** app (`fixtures/vue-mavis-app`) talking to the local `otto serve` fixture server on both **iOS** and **physical Android** release builds.
 
 ## Test environments
 

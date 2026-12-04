@@ -1,6 +1,6 @@
 # Visão geral
 
-`@getcortexlabs/ota-nativescript` entrega atualizações over-the-air assinadas de JavaScript e assets para builds release de NativeScript 9.1+ sem fazer fork de `@nativescript/ios` nem `@nativescript/android`.
+`@getcortexlabs/otto-nativescript` entrega atualizações over-the-air assinadas de JavaScript e assets para builds release de NativeScript 9.1+ sem fazer fork de `@nativescript/ios` nem `@nativescript/android`.
 
 ## Por que o NativeScript exige inicialização nativa
 
@@ -12,11 +12,11 @@ Tratar OTA no NativeScript como cópia de arquivos em JavaScript falha em três 
 
 ## Pacotes
 
-| Pacote                            | Responsabilidade                                                                                                                                                    | Status                                             |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| `@getcortexlabs/ota-protocol`     | Schemas de manifesto/diretiva/estado, serialização canônica RFC 8785, segurança de paths e códigos de erro                                                          | <StatusBadge status="verified" label="Validado" /> |
-| `@getcortexlabs/ota-nativescript` | Bootstrappers nativos iOS/Android, verificação Ed25519 + SHA-256 (CryptoKit / Tink), downloader em streaming, staging atômico, SDK `updates` e hook `after-prepare` | <StatusBadge status="verified" label="Validado" /> |
-| `@getcortexlabs/ota-cli`          | CLI `ota-ns`: `keygen`, `fingerprint` por plataforma, `pack` Webpack, `verify` offline e servidor `serve` com 9 modos de falha                                      | <StatusBadge status="new" label="Novo" />          |
+| Pacote                             | Responsabilidade                                                                                                                                                    | Status                                             |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `@getcortexlabs/otto-protocol`     | Schemas de manifesto/diretiva/estado, serialização canônica RFC 8785, segurança de paths e códigos de erro                                                          | <StatusBadge status="verified" label="Validado" /> |
+| `@getcortexlabs/otto-nativescript` | Bootstrappers nativos iOS/Android, verificação Ed25519 + SHA-256 (CryptoKit / Tink), downloader em streaming, staging atômico, SDK `updates` e hook `after-prepare` | <StatusBadge status="verified" label="Validado" /> |
+| `@getcortexlabs/otto-cli`          | CLI `otto`: `keygen`, `fingerprint` por plataforma, `pack` Webpack, `verify` offline e servidor `serve` com 9 modos de falha                                        | <StatusBadge status="new" label="Novo" />          |
 
 ## O que pode ir por OTA
 
@@ -26,4 +26,4 @@ Tratar OTA no NativeScript como cópia de arquivos em JavaScript falha em três 
 | Ajustes de layout, CSS, textos, imagens e fontes atualizáveis (`~/...`)     | Sim                                                            |
 | Novo Pod, SPM, dependência Gradle ou permissão nativa                       | Não — exige novo binário na loja                               |
 | Upgrade de `@nativescript/ios`, `@nativescript/android` ou bootstrapper OTA | Não — exige novo binário na loja                               |
-| Chamar API nativa ou nova subclasse ausente dos metadados do build          | Não — barrado por `ota-ns fingerprint` / `pack`                |
+| Chamar API nativa ou nova subclasse ausente dos metadados do build          | Não — barrado por `otto fingerprint` / `pack`                  |

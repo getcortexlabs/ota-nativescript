@@ -1,10 +1,10 @@
 # Teste local ponta a ponta
 
-Valide download, assinatura Ed25519, ativação em cold start, rejeição de falhas e rollback offline localmente com `ota-ns serve` sem precisar subir backend.
+Valide download, assinatura Ed25519, ativação em cold start, rejeição de falhas e rollback offline localmente com `otto serve` sem precisar subir backend.
 
 ## Pré-requisitos
 
-- Configure `allowInsecureHttp: true` e `endpoint: "http://127.0.0.1:18787/check"` no `ota.config.json` local.
+- Configure `allowInsecureHttp: true` e `endpoint: "http://127.0.0.1:18787/check"` no `otto.config.json` local.
 - No **Android** (aparelho físico USB ou emulador), redirecione a porta `18787`:
 
 ```sh
@@ -15,13 +15,13 @@ adb reverse tcp:18787 tcp:18787
 
 ## Fluxo completo
 
-1. Edite um texto ou regra de validação em TypeScript, rode `ns prepare <ios|android> --release --env.production` e empacote com `ota-ns pack`.
+1. Edite um texto ou regra de validação em TypeScript, rode `ns prepare <ios|android> --release --env.production` e empacote com `otto pack`.
 2. Suba o servidor local:
 
 ```sh
-npx ota-ns serve \
+npx otto serve \
   --bundle /tmp/ota-local-2 \
-  --private-key ~/.ota-keys/dev.private.pem \
+  --private-key ~/.otto-keys/dev.private.pem \
   --key-id dev \
   --port 18787 \
   --mode update \

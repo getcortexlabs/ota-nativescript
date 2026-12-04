@@ -1,11 +1,11 @@
-# Servidor local de falhas (`ota-ns serve`)
+# Servidor local de falhas (`otto serve`)
 
-`ota-ns serve` implementa o contrato completo `@getcortexlabs/ota-protocol` (`/health`, `POST /check`, `GET /manifest.json`, `GET /files/*`, `POST /events`) com suporte opcional a TLS (`--tls-cert` / `--tls-key`) e nove modos de teste.
+`otto serve` implementa o contrato completo `@getcortexlabs/otto-protocol` (`/health`, `POST /check`, `GET /manifest.json`, `GET /files/*`, `POST /events`) com suporte opcional a TLS (`--tls-cert` / `--tls-key`) e nove modos de teste.
 
 ```sh
-ota-ns serve \
-  --bundle ./dist-ota/ota-105 \
-  --private-key ~/.ota-keys/dev.private.pem \
+otto serve \
+  --bundle ./dist-otto/ota-105 \
+  --private-key ~/.otto-keys/dev.private.pem \
   --key-id dev \
   --port 18787 \
   --mode update \

@@ -21,7 +21,7 @@ export function useMotion(setup: (runtime: WebRuntime) => void | (() => void)) {
     } catch (error) {
       runtime?.dispose();
       runtime = undefined;
-      console.error('[ota-nativescript docs] Jolt motion setup failed:', error);
+      console.error('[Otto Docs] Jolt motion setup failed:', error);
     }
   });
 

@@ -2,7 +2,7 @@
 
 Every OTA download must pass three independent checks before the staged directory can ever become eligible to boot.
 
-<OtaSecurityLab />
+<OttoSecurityLab />
 
 ## Three separate security questions
 
@@ -14,8 +14,8 @@ Every OTA download must pass three independent checks before the staged director
 
 ## Key management & rotation
 
-- **Private signing keys never enter the app binary or app source repository.** `ota-ns keygen` refuses by default to output private keys inside `src/`, `app/`, `App_Resources/` or `platforms/`.
-- **Key rotation works without a hard cutoff:** embed both the current and next public keys in `ota.config.json` under distinct `keyId` strings (`"prod-2026"`, `"prod-2027"`). Start signing releases with `"prod-2027"` once devices running the updated binary have rolled out, then remove `"prod-2026"` in a later store release.
+- **Private signing keys never enter the app binary or app source repository.** `otto keygen` refuses by default to output private keys inside `src/`, `app/`, `App_Resources/` or `platforms/`.
+- **Key rotation works without a hard cutoff:** embed both the current and next public keys in `otto.config.json` under distinct `keyId` strings (`"prod-2026"`, `"prod-2027"`). Start signing releases with `"prod-2027"` once devices running the updated binary have rolled out, then remove `"prod-2026"` in a later store release.
 
 ## Client threat model boundaries
 
@@ -24,7 +24,7 @@ Any update endpoint URL, channel name or read-only API token embedded inside an 
 
 - Never rely on an embedded bearer token as a substitute for Ed25519 signature verification.
 - Never ship secrets, private credentials or sensitive business data inside OTA JS bundles.
-- Always serve production update checks and bundle files over HTTPS (TLS). The SDK enforces HTTPS by default and rejects plain HTTP with `OtaError(INSECURE_URL)` unless `allowInsecureHttp: true` is explicitly configured for local testing.
+- Always serve production update checks and bundle files over HTTPS (TLS). The SDK enforces HTTPS by default and rejects plain HTTP with `OttoError(INSECURE_URL)` unless `allowInsecureHttp: true` is explicitly configured for local testing.
   :::
 
 ## Storage hardening

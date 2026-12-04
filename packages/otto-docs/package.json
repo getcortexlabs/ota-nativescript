@@ -1,0 +1,31 @@
+{
+  "name": "@getcortexlabs/otto-docs",
+  "version": "0.2.0",
+  "description": "Versioned Otto documentation, built from the public SDK source for hosting at /docs/.",
+  "license": "MIT",
+  "author": "Rafael Augusto <rafael@getcortexlabs.com>",
+  "homepage": "https://otto.getcortexlabs.com/docs/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/getcortexlabs/otto-sdk.git",
+    "directory": "packages/otto-docs"
+  },
+  "bugs": {
+    "url": "https://github.com/getcortexlabs/otto-sdk/issues"
+  },
+  "type": "module",
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "prepack": "node -e \"require('node:fs').accessSync('dist/build-info.json')\""
+  }
+}

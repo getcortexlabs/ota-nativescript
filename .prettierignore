@@ -2,6 +2,6 @@ dist/
 coverage/
 package-lock.json
 fixtures/
-packages/ota-nativescript/platforms/
+packages/otto-nativescript/platforms/
 docs/.vitepress/cache/
 docs/.vitepress/dist/

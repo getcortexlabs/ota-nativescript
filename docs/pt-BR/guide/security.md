@@ -2,7 +2,7 @@
 
 Todo pacote baixado precisa passar por três verificações independentes antes de se tornar elegível para o próximo boot.
 
-<OtaSecurityLab />
+<OttoSecurityLab />
 
 ## Três perguntas separadas
 
@@ -14,7 +14,7 @@ Todo pacote baixado precisa passar por três verificações independentes antes 
 
 ## Gestão e rotação de chaves
 
-- **Chaves privadas nunca entram no app nem no repositório do app.** `ota-ns keygen` recusa gravar chaves dentro de `src/`, `app/`, `App_Resources/` ou `platforms/`.
+- **Chaves privadas nunca entram no app nem no repositório do app.** `otto keygen` recusa gravar chaves dentro de `src/`, `app/`, `App_Resources/` ou `platforms/`.
 - **Rotação sem downtime:** publique um binário com a chave atual e a próxima em `publicKeys` (`"prod-2026"` e `"prod-2027"`), migre a assinatura para `"prod-2027"` após a adoção e remova a chave antiga depois.
 
 ::: warning Tudo que está no binário é extraível
@@ -22,5 +22,5 @@ Qualquer URL de endpoint, canal ou token de leitura embutido no `.ipa` ou `.apk`
 
 - Nunca substitua verificação Ed25519 por um token HTTP embutido.
 - Nunca distribua segredos privados dentro de bundles JS OTA.
-- Use HTTPS em produção (o SDK recusa HTTP plano com `OtaError(INSECURE_URL)` salvo com `allowInsecureHttp: true` em ambiente local).
+- Use HTTPS em produção (o SDK recusa HTTP plano com `OttoError(INSECURE_URL)` salvo com `allowInsecureHttp: true` em ambiente local).
   :::

@@ -21,11 +21,11 @@ import {
   getBootInfo,
   getEmbeddedConfig,
   updates,
-  type OtaLifecycleEvent,
+  type OttoLifecycleEvent,
   type ReleaseManifest,
-} from '@getcortexlabs/ota-nativescript';
+} from '@getcortexlabs/otto-nativescript';
 
-// RFC 8032 golden vector from packages/protocol/test/vectors.json (test key ONLY).
+// RFC 8032 golden vector from packages/otto-protocol/test/vectors.json (test key ONLY).
 const GOLDEN_PUB_KEY_B64 = '11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=';
 const GOLDEN_MANIFEST: ReleaseManifest = {
   protocolVersion: 1,
@@ -112,7 +112,7 @@ Application.run({
 
         page.once('loaded', () => {
           void (async () => {
-            const events: OtaLifecycleEvent[] = [];
+            const events: OttoLifecycleEvent[] = [];
             updates.onEvent((ev) => events.push(ev));
 
             const bootBeforeReady = getBootInfo();
