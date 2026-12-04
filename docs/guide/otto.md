@@ -59,8 +59,12 @@ Cleanup deletes bundle bytes and frees the workspace allowance, retaining the si
 
 ## Hosting acceptance
 
-Run one Node server with a persistent local SQLite volume behind HTTPS. Back up using SQLite's online backup API, not a lone copy of an active WAL database. Verify restore in a separate data directory before upgrading. Never place the data directory or SMTP credentials in a public static directory.
+For the hosted service on Orbit, set `DATABASE_URL` to a dedicated **persistent PostgreSQL** database. Otto stores accounts, workspaces, sessions, signing keys, release manifests, bundle bytes and reports in that database. The application container can be replaced without keeping a local data volume. An invalid or unavailable PostgreSQL connection never falls back to an empty SQLite file; readiness returns HTTP 503.
 
-Set `OTTO_ORIGIN`, `OTTO_DATA_DIR`, transactional SMTP and the verified administrator list. The private Otto repository includes the container, backup and deployment checks. `OTTO_MAIL_MODE=file` is a loopback-only local outbox, not production delivery.
+Keep `OTTO_ORIGIN`, transactional SMTP and the verified administrator list configured. Start with one application replica. The service creates its PostgreSQL schema transactionally under a migration lock. Use the database host's backup service or `pg_dump`, and test restoration into a separate database. PostgreSQL still needs its own durable storage and backup policy.
+
+Database selection is server configuration: the NativeScript SDK continues to use the same HTTP API and never receives database credentials. SQLite is the local-development default; set `DATABASE_URL` if you also want PostgreSQL locally. SQLite remains available for explicit self-hosting. Production SQLite requires `OTTO_DATABASE=sqlite`, an absolute `OTTO_DATA_DIR` and a persistent writable volume. Use one Node server, SQLite's online backup API and a restore test; do not copy an active WAL database as a lone file. `OTTO_MAIL_MODE=file` is a loopback-only local outbox, not production delivery.
+
+To move existing data, stop writes and run `npm run db:import-sqlite -- /backups/otto.sqlite` from the private service with `DATABASE_URL` set to an empty target. The importer accepts SQLite schema v4, preserves IDs, signing material and files, and rolls back on failure without changing the source. Verify login and release downloads before resuming writes. Changing the database cannot recover previously lost data without an original file or backup. Deployment, import and backup commands are maintained in the private Otto repository.
 
 Before declaring the hosted service ready, validate HTTPS and the intended origin, persistent data across restarts, account verification/recovery and invitation mail, a real CLI publish, signed checks, a cold launch on iOS/Android and the Console's matching reports. The local suite cannot prove DNS, TLS termination, real inbox delivery or the host's backup schedule.
