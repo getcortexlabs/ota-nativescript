@@ -1,8 +1,8 @@
 # Inicialização nativa (Pre-Boot)
 
-`ota-nativescript` conecta-se aos hooks oficiais de boot do NativeScript 9.1 em iOS e Android para selecionar o bundle, checar upgrades de loja e contabilizar falhas **antes do V8 inicializar**.
+`otto-nativescript` conecta-se aos hooks oficiais de boot do NativeScript 9.1 em iOS e Android para selecionar o bundle, checar upgrades de loja e contabilizar falhas **antes do V8 inicializar**.
 
-<OtaPipelineLab />
+<OttoPipelineLab />
 
 ## Comparação entre plataformas
 

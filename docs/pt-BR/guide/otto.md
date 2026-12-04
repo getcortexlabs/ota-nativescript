@@ -6,13 +6,13 @@ O Otto reúne apresentação, Console, documentação e API na mesma origem: `ht
 
 Crie a conta, confirme o e-mail e crie um workspace. O seletor troca entre workspaces; **Novo workspace**, logo abaixo desse seletor, permite criar outro. O responsável gerencia apps, acesso, chaves, tokens e armazenamento. Publicadores gerenciam entregas; leitores acompanham o workspace.
 
-Cadastre o identificador e as plataformas do app. Em **Configurações → App e integrações**, registre a chave pública de releases, crie um token de publicação, escolha o canal e copie o `ota.config.json` gerado. A chave privada fica no ambiente de assinatura. O app confia na chave da release e na chave pública de entregas do Otto; nunca embarque o token de publicação.
+Cadastre o identificador e as plataformas do app. Em **Configurações → App e integrações**, registre a chave pública de releases, crie um token de publicação, escolha o canal e copie o `otto.config.json` gerado. A chave privada fica no ambiente de assinatura. O app confia na chave da release e na chave pública de entregas do Otto; nunca embarque o token de publicação.
 
-Gere o binário da loja com seu fingerprint nativo. Use `ota-ns pack`, `ota-ns verify` e publique:
+Gere o binário da loja com seu fingerprint nativo. Use `otto pack`, `otto verify` e publique:
 
 ```sh
 # Forneça OTTO_TOKEN pelo gerenciador de segredos ou ambiente do shell.
-ota-ns publish --bundle ./dist-ota \
+otto publish --bundle ./dist-otto \
   --endpoint https://otto.getcortexlabs.com/api/publish --channel beta
 ```
 
@@ -26,14 +26,14 @@ Para habilitar, persista um UUID aleatório no app e passe como `installId`. Use
 
 ```ts
 import { ApplicationSettings, isAndroid } from '@nativescript/core';
-import { createOtaUpdates } from '@getcortexlabs/ota-nativescript';
+import { createOttoUpdates } from '@getcortexlabs/otto-nativescript';
 
 let installId = ApplicationSettings.getString('otto.installation');
 if (!installId) {
   installId = isAndroid ? java.util.UUID.randomUUID().toString() : NSUUID.UUID().UUIDString;
   ApplicationSettings.setString('otto.installation', installId);
 }
-const updates = createOtaUpdates({ installId });
+const updates = createOttoUpdates({ installId });
 // Use esta instância para markReady(), checkAndStage() e eventos.
 ```
 

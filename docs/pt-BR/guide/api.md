@@ -1,9 +1,9 @@
 # API do SDK TypeScript
 
-Importe o singleton `updates` (ou crie uma instância configurada com `createOtaUpdates`) a partir de `@getcortexlabs/ota-nativescript`.
+Importe o singleton `updates` (ou crie uma instância configurada com `createOttoUpdates`) a partir de `@getcortexlabs/otto-nativescript`.
 
 ```ts
-import { updates, OtaError, OTA_ERROR_CODES } from '@getcortexlabs/ota-nativescript';
+import { updates, OttoError, OTTO_ERROR_CODES } from '@getcortexlabs/otto-nativescript';
 ```
 
 ## Métodos principais
@@ -19,7 +19,7 @@ import { updates, OtaError, OTA_ERROR_CODES } from '@getcortexlabs/ota-nativescr
 
 ## Referências de instalação e relatos remotos
 
-Crie uma instância `createOtaUpdates({ installId })` com UUID aleatório por app, persistido entre aberturas, e use essa instância para `markReady()` e consultas. [Operando o Otto](./otto#instalacoes-observadas) traz o exemplo de persistência no NativeScript. O singleton padrão não inventa uma identidade de instalação.
+Crie uma instância `createOttoUpdates({ installId })` com UUID aleatório por app, persistido entre aberturas, e use essa instância para `markReady()` e consultas. [Operando o Otto](./otto#instalacoes-observadas) traz o exemplo de persistência no NativeScript. O singleton padrão não inventa uma identidade de instalação.
 
 O ID opcional acompanha consultas e eventos. As consultas também informam timestamp e IDs anuláveis de release confirmada/preparada. `recovered_fallback.recoveredAt` preserva a data nativa da recuperação; `timestamp` indica quando o relato foi emitido. Falha na telemetria não impede confirmação ou recuperação offline. Esses campos exigem uma versão do SDK que os contenha; relatos antigos continuam válidos e anônimos quando não há ID.
 

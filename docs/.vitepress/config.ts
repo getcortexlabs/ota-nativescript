@@ -2,16 +2,17 @@ import { defineConfig } from 'vitepress';
 import { buildSidebar } from './sidebar';
 
 export default defineConfig({
-  title: 'ota-nativescript',
+  title: 'Otto Docs',
   description:
     'Signed over-the-air updates for NativeScript: native pre-boot selection, runtime compatibility checks and offline crash rollback.',
+  base: '/docs/',
   cleanUrls: true,
   lastUpdated: true,
   head: [
-    ['link', { rel: 'icon', href: '/favicon.ico', sizes: 'any' }],
-    ['link', { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32.png' }],
-    ['link', { rel: 'icon', type: 'image/png', sizes: '192x192', href: '/favicon-192.png' }],
-    ['link', { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png' }],
+    ['link', { rel: 'icon', href: '/docs/favicon.ico', sizes: 'any' }],
+    ['link', { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/docs/favicon-32.png' }],
+    ['link', { rel: 'icon', type: 'image/png', sizes: '192x192', href: '/docs/favicon-192.png' }],
+    ['link', { rel: 'apple-touch-icon', sizes: '180x180', href: '/docs/apple-touch-icon.png' }],
     ['meta', { name: 'theme-color', content: '#0c100f' }],
     ['meta', { property: 'og:image', content: 'https://otto.getcortexlabs.com/docs/logo.png' }],
     ['meta', { name: 'twitter:image', content: 'https://otto.getcortexlabs.com/docs/logo.png' }],
@@ -19,13 +20,13 @@ export default defineConfig({
   themeConfig: {
     logo: {
       src: '/logo.png',
-      alt: 'ota-nativescript',
+      alt: 'Otto Docs',
     },
-    siteTitle: 'ota-nativescript',
+    siteTitle: 'Otto Docs',
     search: {
       provider: 'local',
     },
-    socialLinks: [{ icon: 'github', link: 'https://github.com/getcortexlabs/ota-nativescript' }],
+    socialLinks: [{ icon: 'github', link: 'https://github.com/getcortexlabs/otto-sdk' }],
     outline: {
       level: [2, 3],
     },
@@ -46,7 +47,7 @@ export default defineConfig({
           '/guide/': buildSidebar(''),
         },
         editLink: {
-          pattern: 'https://github.com/getcortexlabs/ota-nativescript/edit/main/docs/:path',
+          pattern: 'https://github.com/getcortexlabs/otto-sdk/edit/main/docs/:path',
           text: 'Edit this page on GitHub',
         },
         docFooter: {
@@ -59,7 +60,7 @@ export default defineConfig({
       label: 'Português',
       lang: 'pt-BR',
       link: '/pt-BR/',
-      title: 'ota-nativescript',
+      title: 'Otto Docs',
       description:
         'Atualizações OTA assinadas para NativeScript: seleção nativa antes do V8, fingerprint de compatibilidade e rollback offline.',
       themeConfig: {
@@ -74,7 +75,7 @@ export default defineConfig({
           '/pt-BR/guide/': buildSidebar('/pt-BR'),
         },
         editLink: {
-          pattern: 'https://github.com/getcortexlabs/ota-nativescript/edit/main/docs/:path',
+          pattern: 'https://github.com/getcortexlabs/otto-sdk/edit/main/docs/:path',
           text: 'Editar esta página no GitHub',
         },
         docFooter: {

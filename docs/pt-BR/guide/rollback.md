@@ -1,8 +1,8 @@
 # Rollback e limites de dados persistidos
 
-`ota-nativescript` garante recuperação offline do **código JavaScript e dos assets atualizáveis**. Conhecer os limites operacionais é essencial antes de rodar em produção.
+`otto-nativescript` garante recuperação offline do **código JavaScript e dos assets atualizáveis**. Conhecer os limites operacionais é essencial antes de rodar em produção.
 
-<OtaRecoveryLab />
+<OttoRecoveryLab />
 
 ## Ciclo de recuperação antes do V8
 
@@ -31,4 +31,4 @@ Voltar o JavaScript para a versão anterior **não reverte** migrações de SQLi
 
 ### 3. Sem troca a quente no meio da sessão
 
-`ota-nativescript` não troca módulos JS enquanto telas, listeners e navegação estão vivos. Todo download ocorre em segundo plano e ativa apenas no próximo cold launch completo.
+`otto-nativescript` não troca módulos JS enquanto telas, listeners e navegação estão vivos. Todo download ocorre em segundo plano e ativa apenas no próximo cold launch completo.

@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Version tag to publish (e.g. v0.1.0-alpha.0)
+        description: Version tag to publish (e.g. v0.2.0)
         required: true
         type: string
 
@@ -42,7 +42,7 @@ jobs:
       - name: Verify package versions match tag
         run: |
           EXPECTED="${TAG#v}"
-          for pkg in packages/protocol/package.json packages/ota-nativescript/package.json packages/ota-cli/package.json; do
+          for pkg in packages/otto-protocol/package.json packages/otto-nativescript/package.json packages/otto-cli/package.json packages/otto-docs/package.json; do
             ACTUAL="$(node -p "require('./$pkg').version")"
             if [ "$ACTUAL" != "$EXPECTED" ]; then
               echo "Version mismatch in $pkg: expected $EXPECTED, got $ACTUAL"
@@ -62,7 +62,7 @@ jobs:
             *-rc.*) CHANNEL="rc" ;;
           esac
 
-          for ws in @getcortexlabs/ota-protocol @getcortexlabs/ota-nativescript @getcortexlabs/ota-cli; do
+          for ws in @getcortexlabs/otto-protocol @getcortexlabs/otto-nativescript @getcortexlabs/otto-cli @getcortexlabs/otto-docs; do
             if npm view "${ws}@${EXPECTED}" version >/dev/null 2>&1; then
               echo "Skipping ${ws}@${EXPECTED} (already published)"
             else
@@ -78,3 +78,11 @@ jobs:
               fi
             fi
           done
+
+      - name: Point previous package names to Otto
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          npm deprecate @getcortexlabs/ota-protocol "Renamed to @getcortexlabs/otto-protocol. See https://github.com/getcortexlabs/otto-sdk/blob/main/MIGRATING.md"
+          npm deprecate @getcortexlabs/ota-nativescript "Renamed to @getcortexlabs/otto-nativescript. See https://github.com/getcortexlabs/otto-sdk/blob/main/MIGRATING.md"
+          npm deprecate @getcortexlabs/ota-cli "Renamed to @getcortexlabs/otto-cli; the command is now otto. See https://github.com/getcortexlabs/otto-sdk/blob/main/MIGRATING.md"

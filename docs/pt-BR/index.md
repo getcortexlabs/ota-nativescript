@@ -1,8 +1,8 @@
 ---
 layout: page
 motionSite: true
-title: ota-nativescript
+title: Otto Docs
 titleTemplate: Atualizações OTA assinadas para NativeScript
 ---
 
-<OtaHome />
+<OttoHome />

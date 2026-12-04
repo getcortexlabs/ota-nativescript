@@ -1,6 +1,6 @@
 # Signed wire protocol
 
-`@getcortexlabs/ota-protocol` defines the server-agnostic HTTP contract and state schemas shared by the CLI, the on-device SDK, and any update server (including `ota-ns serve` and Otto).
+`@getcortexlabs/otto-protocol` defines the server-agnostic HTTP contract and state schemas shared by the CLI, the on-device SDK, and any update server (including `otto serve` and Otto).
 
 ## Three distinct concepts
 
@@ -30,11 +30,11 @@ Domain separation guarantees a signed manifest can never be reinterpreted as a s
 | `POST /check`               | Client sends `UpdateCheckRequest` (`appId`, `platform`, `binaryVersion`, `targetBuild`, `runtimeContract`, `channel`, `currentReleaseId`, `currentDirectiveSeq`); server returns `{ protocolVersion: 1, status: "none" }` or `{ protocolVersion: 1, status: "directive", signedDirective }`. |
 | `GET <manifestUrl>`         | Returns `SignedManifest` (`{ manifest, signature }`).                                                                                                                                                                                                                                        |
 | `GET <assetBaseUrl>/<path>` | Streams exact immutable bytes for each file listed in `manifest.files`.                                                                                                                                                                                                                      |
-| `POST /events` (optional)   | Receives best-effort `OtaLifecycleEvent` telemetry (`download_completed`, `validation_failed`, `staged`, `startup_confirmed`, `recovered_fallback`).                                                                                                                                         |
+| `POST /events` (optional)   | Receives best-effort `OttoLifecycleEvent` telemetry (`download_completed`, `validation_failed`, `staged`, `startup_confirmed`, `recovered_fallback`).                                                                                                                                        |
 
 ## Cross-platform golden vectors
 
-`packages/protocol/test/vectors.json` holds RFC 8032 Ed25519 golden vectors verified identically across Node.js `crypto`, Apple `CryptoKit` (iOS) and Google Tink `Ed25519Verify` (Android).
+`packages/otto-protocol/test/vectors.json` holds RFC 8032 Ed25519 golden vectors verified identically across Node.js `crypto`, Apple `CryptoKit` (iOS) and Google Tink `Ed25519Verify` (Android).
 
 ## Optional observation fields
 

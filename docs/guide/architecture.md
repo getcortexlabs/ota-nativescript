@@ -1,8 +1,8 @@
 # Native pre-boot architecture
 
-`ota-nativescript` hooks into official NativeScript 9.1 startup points on both platforms so bundle selection, binary-upgrade checks and crash-recovery accounting execute **before V8 starts**.
+`otto-nativescript` hooks into official NativeScript 9.1 startup points on both platforms so bundle selection, binary-upgrade checks and crash-recovery accounting execute **before V8 starts**.
 
-<OtaPipelineLab />
+<OttoPipelineLab />
 
 ## Platform comparison
 
@@ -23,7 +23,7 @@ Because `Config.BaseDir` on iOS and the atomic `files/app` symlink on Android po
 
 ## Entry resolution for NativeScript 9.1 Webpack 5 and Vite 8
 
-NativeScript 9.1 Webpack 5 and `@nativescript/vite` 8.x (Rolldown) emit native ES module graphs (`bundle.mjs`, `vendor.mjs`, dynamic chunks, `activity.android.mjs` and `assets/*.worker-*.js`) while writing extensionless `"main": "bundle"` (or `./bundle.mjs`) in `app/package.json`. Both native bootstrappers and `ota-ns pack` strip leading `./` and resolve `main`, `${main}.mjs` and `${main}.js`.
+NativeScript 9.1 Webpack 5 and `@nativescript/vite` 8.x (Rolldown) emit native ES module graphs (`bundle.mjs`, `vendor.mjs`, dynamic chunks, `activity.android.mjs` and `assets/*.worker-*.js`) while writing extensionless `"main": "bundle"` (or `./bundle.mjs`) in `app/package.json`. Both native bootstrappers and `otto pack` strip leading `./` and resolve `main`, `${main}.mjs` and `${main}.js`.
 
 Because `Config.BaseDir` on iOS and the `files/app` symlink on Android align V8's module root with `knownFolders.currentApp()`, dynamic `import(...)` chunks, `require(esm)`, `ns:` runtime built-ins (`ns:util`), web workers, and Android V8 `codeCache` `.cache` files all stay isolated per release.
 

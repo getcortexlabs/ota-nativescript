@@ -1,5 +1,5 @@
 {
-  "name": "ota-nativescript",
+  "name": "otto-sdk",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -10,11 +10,11 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "npm run build --workspace @getcortexlabs/ota-protocol && npm run build --workspace @getcortexlabs/ota-nativescript && npm run build --workspace @getcortexlabs/ota-cli",
-    "typecheck": "npm run typecheck --workspace @getcortexlabs/ota-protocol && npm run typecheck --workspace @getcortexlabs/ota-nativescript && npm run typecheck --workspace @getcortexlabs/ota-cli",
+    "build": "npm run build --workspace @getcortexlabs/otto-protocol && npm run build --workspace @getcortexlabs/otto-nativescript && npm run build --workspace @getcortexlabs/otto-cli",
+    "typecheck": "npm run typecheck --workspace @getcortexlabs/otto-protocol && npm run typecheck --workspace @getcortexlabs/otto-nativescript && npm run typecheck --workspace @getcortexlabs/otto-cli",
     "test": "vitest run",
     "docs:dev": "vitepress dev docs",
-    "docs:build": "vitepress build docs",
+    "docs:build": "vitepress build docs && node scripts/package-docs.mjs",
     "docs:preview": "vitepress preview docs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

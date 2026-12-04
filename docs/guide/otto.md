@@ -6,13 +6,13 @@ Otto puts the public site, Console, documentation and API under one origin: `htt
 
 Create an account, verify its email and create a workspace. The workspace selector opens existing workspaces; **New workspace** below that selector creates another. Owners manage apps, access, signing keys, tokens and storage. Publishers manage deliveries; viewers inspect the workspace.
 
-Register the app identifier and platforms in the Console. In **Settings → App & integrations**, register your release public key, create a scoped publishing token, choose a channel and copy the generated `ota.config.json`. Keep the release private key in your signing environment. The app trusts both the release key and Otto's delivery public key; never put a publishing token in the app.
+Register the app identifier and platforms in the Console. In **Settings → App & integrations**, register your release public key, create a scoped publishing token, choose a channel and copy the generated `otto.config.json`. Keep the release private key in your signing environment. The app trusts both the release key and Otto's delivery public key; never put a publishing token in the app.
 
-Build the store binary with its native runtime fingerprint. Use `ota-ns pack` and `ota-ns verify`, then publish:
+Build the store binary with its native runtime fingerprint. Use `otto pack` and `otto verify`, then publish:
 
 ```sh
 # Supply OTTO_TOKEN through your secret manager or shell environment.
-ota-ns publish --bundle ./dist-ota \
+otto publish --bundle ./dist-otto \
   --endpoint https://otto.getcortexlabs.com/api/publish --channel beta
 ```
 
@@ -26,14 +26,14 @@ Opt in with a random UUID persisted by your app. Use a separate identifier per a
 
 ```ts
 import { ApplicationSettings, isAndroid } from '@nativescript/core';
-import { createOtaUpdates } from '@getcortexlabs/ota-nativescript';
+import { createOttoUpdates } from '@getcortexlabs/otto-nativescript';
 
 let installId = ApplicationSettings.getString('otto.installation');
 if (!installId) {
   installId = isAndroid ? java.util.UUID.randomUUID().toString() : NSUUID.UUID().UUIDString;
   ApplicationSettings.setString('otto.installation', installId);
 }
-const updates = createOtaUpdates({ installId });
+const updates = createOttoUpdates({ installId });
 // Use this instance for markReady(), checkAndStage() and event subscriptions.
 ```
 

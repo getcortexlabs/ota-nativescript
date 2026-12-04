@@ -280,3 +280,11 @@
   background: var(--vp-c-brand-1);
   transform-origin: left;
 }
+
+.otto-console-link {
+  white-space: nowrap;
+  margin-inline: 12px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--vp-c-brand-1);
+}

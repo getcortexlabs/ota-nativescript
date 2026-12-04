@@ -46,7 +46,7 @@ const pageTitles: Record<string, Bilingual> = {
   security: ['Security model', 'Modelo de segurança'],
   rollback: ['Rollback & data limits', 'Rollback e dados locais'],
   fingerprinting: ['Runtime fingerprinting', 'Fingerprint de compatibilidade'],
-  cli: ['CLI reference (ota-ns)', 'Referência da CLI (ota-ns)'],
+  cli: ['CLI reference (otto)', 'Referência da CLI (otto)'],
   'fixture-server': ['Fault-injection server', 'Servidor local de falhas'],
   otto: ['Operating Otto', 'Operando o Otto'],
   'store-policy': ['Store policy boundaries', 'Regras das lojas'],

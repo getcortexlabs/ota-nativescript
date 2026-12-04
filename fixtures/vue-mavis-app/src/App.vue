@@ -2,13 +2,13 @@
 import { onMounted, reactive, ref } from 'nativescript-vue';
 import { File, ImageSource, knownFolders, path as nsPath } from '@nativescript/core';
 import {
-  OtaError,
+  OttoError,
   createNativeStorageProvider,
   updates,
   validateBootState,
   type BootState,
   type NativeBootInfo,
-} from '@getcortexlabs/ota-nativescript';
+} from '@getcortexlabs/otto-nativescript';
 import { logProof, writeProofFile } from './log';
 import { validateReleaseVoucher } from './validation';
 
@@ -167,7 +167,7 @@ async function runCheckAndStage(): Promise<void> {
       check: checkPayload,
     });
   } catch (err) {
-    const code = err instanceof OtaError ? err.code : 'UNKNOWN';
+    const code = err instanceof OttoError ? err.code : 'UNKNOWN';
     const message = err instanceof Error ? err.message : String(err);
     checkStatus.value = `rejected:${code}`;
     lastError.value = `${code}: ${message}`;
@@ -213,7 +213,7 @@ onMounted(async () => {
                 variant="bodySmall"
                 :text="
                   isOtaV2
-                    ? 'Updated over the air via @getcortexlabs/ota-nativescript'
+                    ? 'Updated over the air via @getcortexlabs/otto-nativescript'
                     : 'Running original store-shipped embedded bundle'
                 "
               />
